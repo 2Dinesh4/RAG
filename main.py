@@ -1008,7 +1008,40 @@ theme = gr.themes.Default(
 ).set()
 
 with gr.Blocks(css=custom_css, theme=theme) as app:
-    gr.Markdown(value="# RAG精度あげたろう", elem_classes="main_Header")
+    lang_state = gr.State(value="en")
+    help_open_state = gr.State(value=False)
+
+    with gr.Row(elem_classes="header_top_row"):
+        with gr.Column(scale=1, min_width=240, elem_classes="header_spacer_col"):
+            pass
+        with gr.Column(scale=2, elem_classes="header_title_col"):
+            gr.Markdown(value="# RAG精度あげたろう", elem_classes="main_Header")
+        with gr.Column(scale=1, min_width=240, elem_classes="header_lang_col"):
+            with gr.Row(elem_classes="top_lang_bar"):
+                lang_en_btn = gr.Button(
+                    value="English",
+                    variant="primary",
+                    size="sm",
+                    elem_classes=["lang_btn", "lang_btn_active"],
+                )
+                lang_ja_btn = gr.Button(
+                    value="日本語",
+                    variant="secondary",
+                    size="sm",
+                    elem_classes=["lang_btn"],
+                )
+                lang_help_btn = gr.Button(
+                    value="?",
+                    variant="secondary",
+                    size="sm",
+                    elem_classes="help_circle_btn",
+                )
+
+    lang_help_markdown = gr.Markdown(
+        value="**Language Switch:** Click **English** or **日本語** to switch the UI language without clearing your current inputs.",
+        visible=False,
+        elem_classes="lang_help_box",
+    )
     gr.Markdown(value="### LLM＆RAG精度評価ツール",
                 elem_classes="sub_Header")
 
@@ -3063,6 +3096,46 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
         reset_image_prompt,
         inputs=[],
         outputs=[tab_chat_document_image_prompt_text]
+    )
+
+    def _lang_help_text(target_lang):
+        if target_lang == "en":
+            return "**Language Switch:** Click **English** or **日本語** to switch the UI language without clearing your current inputs."
+        return "**言語切り替え:** **English** または **日本語** をクリックすると、入力内容を保持したままUIの言語を切り替えられます。"
+
+    def _select_language(target_lang):
+        is_en = target_lang == "en"
+        return (
+            target_lang,
+            gr.update(
+                variant="primary" if is_en else "secondary",
+                elem_classes=["lang_btn", "lang_btn_active"] if is_en else ["lang_btn"],
+            ),
+            gr.update(
+                variant="primary" if not is_en else "secondary",
+                elem_classes=["lang_btn", "lang_btn_active"] if not is_en else ["lang_btn"],
+            ),
+            gr.update(value=_lang_help_text(target_lang)),
+        )
+
+    def _toggle_lang_help(is_open, current_lang):
+        next_open = not bool(is_open)
+        return next_open, gr.update(value=_lang_help_text(current_lang), visible=next_open)
+
+    lang_en_btn.click(
+        lambda: _select_language("en"),
+        inputs=[],
+        outputs=[lang_state, lang_en_btn, lang_ja_btn, lang_help_markdown],
+    )
+    lang_ja_btn.click(
+        lambda: _select_language("ja"),
+        inputs=[],
+        outputs=[lang_state, lang_en_btn, lang_ja_btn, lang_help_markdown],
+    )
+    lang_help_btn.click(
+        _toggle_lang_help,
+        inputs=[help_open_state, lang_state],
+        outputs=[help_open_state, lang_help_markdown],
     )
 
 app.queue()

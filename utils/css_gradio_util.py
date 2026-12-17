@@ -205,6 +205,96 @@ input[type=range] {
 footer { display: none !important; }
 .sort-button { display: none !important; }
 
+/* Language Switcher & Help Icon */
+.header_top_row {
+    display: flex !important;
+    align-items: center !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    margin-bottom: 0 !important;
+}
+
+.header_spacer_col,
+.header_title_col,
+.header_lang_col {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+}
+
+.top_lang_bar {
+    display: flex !important;
+    justify-content: flex-end !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+    gap: 6px !important;
+    margin: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.top_lang_bar > * {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: unset !important;
+}
+
+.lang_btn {
+    min-width: 84px !important;
+    width: auto !important;
+    height: 32px !important;
+    padding: 0 12px !important;
+    font-size: 0.85rem !important;
+    border-radius: 16px !important;
+}
+
+button.lang_btn.lang_btn_active,
+button.lang_btn.primary {
+    border: none !important;
+    background: linear-gradient(to right bottom, rgb(255, 198, 121), rgb(243, 129, 65)) !important;
+    color: rgb(255, 255, 255) !important;
+    box-shadow: rgba(0, 0, 0, 0.12) 2px 2px 2px !important;
+}
+
+button.lang_btn.secondary:not(.lang_btn_active) {
+    background: var(--button-secondary-background-fill) !important;
+    color: var(--button-secondary-text-color) !important;
+    border: 1px solid var(--button-secondary-border-color) !important;
+}
+
+.help_circle_btn {
+    min-width: 32px !important;
+    max-width: 32px !important;
+    width: 32px !important;
+    height: 32px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    font-weight: 700 !important;
+    font-size: 0.9rem !important;
+    line-height: 1 !important;
+}
+
+.lang_help_box {
+    max-width: 440px;
+    margin-left: auto !important;
+    margin-bottom: 6px !important;
+    padding: 10px 14px !important;
+    border-radius: 8px !important;
+    background: rgba(15, 23, 42, 0.9) !important;
+    border: 1px solid rgba(255, 255, 255, 0.22) !important;
+    color: #f8fafc !important;
+    font-size: 0.85rem !important;
+}
+
+.lang_help_box p,
+.lang_help_box strong,
+.lang_help_box li {
+    color: #f8fafc !important;
+}
+
 gradio-app {
     background-image: url("https://objectstorage.ap-tokyo-1.oraclecloud.com/n/sehubjapacprod/b/km_newsletter/o/tmp%2Fmain_bg.png") !important;
     background-size: 100vw 100vh !important;
