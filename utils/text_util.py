@@ -8,6 +8,8 @@
 import json
 import re
 
+from utils.i18n_util import DEFAULT_LANGUAGE, t
+
 
 def remove_base64_images_from_text(text):
     """
@@ -50,7 +52,7 @@ def extract_citation(input_str):
         tuple: (回答部分, 引用部分) のタプル。見つからない場合は (None, None)
     """
     # 2つの部分の内容をマッチング
-    pattern = '^(.*?)\n\n---回答内で参照されているコンテキスト---\n\n(.*?)$'
+    pattern = r'^(.*?)\n\n---(?:Referenced Contexts|回答内で参照されているコンテキスト)---\n\n(.*?)$'
     match = re.search(pattern, input_str, re.DOTALL)
     if match:
         part1 = match.group(1).strip()
@@ -60,7 +62,7 @@ def extract_citation(input_str):
         return None, None
 
 
-def extract_and_format(input_str, search_result_df):
+def extract_and_format(input_str, search_result_df, lang: str = DEFAULT_LANGUAGE):
     """
     テキストからJSONデータを抽出し、検索結果と照合してフォーマットする
 
@@ -76,9 +78,9 @@ def extract_and_format(input_str, search_result_df):
         return (
                 input_str +
                 f"\n\n"
-                f"---回答内で参照されているコンテキスト---"
+                f"{t('citation_marker', lang)}"
                 f"\n\n"
-                f"回答にコンテキストが存在しないか、コンテキストの形式が正しくありません。"
+                f"{t('citation_missing', lang)}"
         )
 
     extracted = []
@@ -120,7 +122,7 @@ def extract_and_format(input_str, search_result_df):
     formatted = (
             input_str +
             f"\n\n"
-            f"---回答内で参照されているコンテキスト---"
+            f"{t('citation_marker', lang)}"
             f"\n\n"
     )
     formatted += "[\n"

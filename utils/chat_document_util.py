@@ -9,6 +9,7 @@
 import gradio as gr
 
 from utils.chat_util import chat
+from utils.i18n_util import DEFAULT_LANGUAGE, t
 from utils.openai_compatible_util import OPENAI_COMPATIBLE_MODEL_KEY
 from utils.prompts_util import get_langgpt_rag_prompt
 from utils.text_util import extract_and_format
@@ -23,7 +24,8 @@ async def chat_document(
         query_text,
         doc_id_all_checkbox_input,
         doc_id_checkbox_group_input,
-        rag_prompt_template
+        rag_prompt_template,
+        lang: str = DEFAULT_LANGUAGE,
 ):
     """
     検索結果を使用してLLMとチャットする
@@ -40,7 +42,7 @@ async def chat_document(
         has_error = True
     if search_result.empty or (len(search_result) > 0 and search_result.iloc[0]['CONTENT'] == ''):
         has_error = True
-        gr.Warning("検索結果が見つかりませんでした。設定もしくはクエリを変更して再度ご確認ください。")
+        gr.Warning(t("warn_no_search_results", lang))
     if has_error:
         yield (
             gr.Markdown(value=""),
@@ -66,11 +68,7 @@ async def chat_document(
     system_text = ""
 
     if use_image:
-        fixed_image_message = """Vision 回答モードが有効です。
-
-画像データをVisionモデルで解析して回答します。
-
-テキストベースの回答をご希望の場合は、Vision 回答をオフにしてください。"""
+        fixed_image_message = t("vision_mode_banner", lang)
         user_text = fixed_image_message
     else:
         user_text = get_langgpt_rag_prompt(context, query_text, include_citation, include_current_time,
@@ -107,6 +105,7 @@ async def chat_document(
             oci_cohere_command_a_checkbox=oci_cohere_command_a_checkbox,
             oci_meta_llama_4_scout_checkbox=oci_meta_llama_4_scout_checkbox,
             openai_compatible_checkbox=openai_compatible_checkbox,
+            lang=lang,
     ):
         oci_xai_grok_4_response += oci_xai_grok_4
         oci_cohere_command_a_response += oci_cohere_command_a
@@ -132,6 +131,7 @@ async def append_citation(
         oci_cohere_command_a_answer_text,
         oci_meta_llama_4_scout_answer_text,
         openai_compatible_answer_text,
+        lang: str = DEFAULT_LANGUAGE,
 ):
     """
     LLMの回答に引用情報を追加する
@@ -158,13 +158,13 @@ async def append_citation(
         return
 
     if "oci_xai/grok-4.3" in llm_answer_checkbox:
-        oci_xai_grok_4_answer_text = extract_and_format(oci_xai_grok_4_answer_text, search_result)
+        oci_xai_grok_4_answer_text = extract_and_format(oci_xai_grok_4_answer_text, search_result, lang=lang)
     if "oci_cohere/command-a" in llm_answer_checkbox:
-        oci_cohere_command_a_answer_text = extract_and_format(oci_cohere_command_a_answer_text, search_result)
+        oci_cohere_command_a_answer_text = extract_and_format(oci_cohere_command_a_answer_text, search_result, lang=lang)
     if "oci_meta/llama-4-scout-17b-16e-instruct" in llm_answer_checkbox:
-        oci_meta_llama_4_scout_answer_text = extract_and_format(oci_meta_llama_4_scout_answer_text, search_result)
+        oci_meta_llama_4_scout_answer_text = extract_and_format(oci_meta_llama_4_scout_answer_text, search_result, lang=lang)
     if OPENAI_COMPATIBLE_MODEL_KEY in llm_answer_checkbox:
-        openai_compatible_answer_text = extract_and_format(openai_compatible_answer_text, search_result)
+        openai_compatible_answer_text = extract_and_format(openai_compatible_answer_text, search_result, lang=lang)
 
     yield (
         gr.Markdown(value=oci_xai_grok_4_answer_text),

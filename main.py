@@ -17,7 +17,7 @@ from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 
 from my_langchain_community.chat_models import ChatOCIGenAI
-from utils.adb_util import build_adb_tab
+from utils.adb_util import _mp_to_df, build_adb_tab
 from utils.auth_util import (
     do_auth,
     create_oci_cred as create_oci_cred_util, create_openai_cred,
@@ -55,6 +55,13 @@ from utils.embedding_util import (
 )
 from utils.evaluation_util import eval_by_human as eval_by_human_util, eval_by_ragas, reset_eval_by_human_result
 from utils.generator_util import generate_unique_id
+from utils.i18n_util import (
+    DEFAULT_LANGUAGE,
+    get_excel_mode_choices,
+    get_generate_query_choices,
+    get_image_processing_choices,
+    t,
+)
 from utils.image_processing_util import (
     process_single_image_streaming as process_single_image_streaming_util,
     process_image_answers_streaming as process_image_answers_streaming_util
@@ -98,16 +105,19 @@ def create_openai_compatible_cred(
         openai_cred_project,
         chat_llm_answer_checkbox,
         rag_llm_answer_checkbox,
+        lang: str = DEFAULT_LANGUAGE,
 ):
     base_url, api_key, model, project = create_openai_cred(
         openai_cred_base_url,
         openai_cred_api_key,
         openai_cred_model,
-        openai_cred_project
+        openai_cred_project,
+        lang=lang,
     )
     choices = get_llm_answer_choices()
     chat_openai_visible = OPENAI_COMPATIBLE_MODEL_KEY in (chat_llm_answer_checkbox or [])
     rag_openai_visible = OPENAI_COMPATIBLE_MODEL_KEY in (rag_llm_answer_checkbox or [])
+    msg_label = get_openai_compatible_message_label(lang)
     return (
         base_url,
         api_key,
@@ -115,8 +125,8 @@ def create_openai_compatible_cred(
         project,
         gr.CheckboxGroup(choices=choices, value=chat_llm_answer_checkbox or []),
         gr.CheckboxGroup(choices=choices, value=rag_llm_answer_checkbox or []),
-        gr.Accordion(label=get_openai_compatible_message_label(), visible=chat_openai_visible),
-        gr.Accordion(label=get_openai_compatible_message_label(), visible=rag_openai_visible),
+        gr.Accordion(label=msg_label, visible=chat_openai_visible),
+        gr.Accordion(label=msg_label, visible=rag_openai_visible),
         get_openai_compatible_llm_name(),
     )
 
@@ -386,11 +396,11 @@ def reset_llm_evaluations():
     )
 
 
-def create_oci_cred(user_ocid, tenancy_ocid, fingerprint, private_key_file, region):
+def create_oci_cred(user_ocid, tenancy_ocid, fingerprint, private_key_file, region, lang: str = DEFAULT_LANGUAGE):
     """
     OCI認証情報を設定するためのラッパー関数
     """
-    return create_oci_cred_util(user_ocid, tenancy_ocid, fingerprint, private_key_file, region, pool)
+    return create_oci_cred_util(user_ocid, tenancy_ocid, fingerprint, private_key_file, region, pool, lang=lang)
 
 
 def test_oci_cred(test_query_text):
@@ -400,16 +410,16 @@ def test_oci_cred(test_query_text):
     return test_oci_cred_util(test_query_text, pool)
 
 
-def create_table():
+def create_table(lang: str = DEFAULT_LANGUAGE):
     """
     Wrapper function for creating database tables using the utility function
     """
     output_sql_text = create_table_util(pool, DEFAULT_COLLECTION_NAME)
-    gr.Info("テーブルの作成が完了しました")
+    gr.Info(t("create_table_done_info", lang))
     return gr.Accordion(), gr.Textbox(value=output_sql_text.strip())
 
 
-def load_document(file_path, server_directory, document_metadata):
+def load_document(file_path, server_directory, document_metadata, lang: str = DEFAULT_LANGUAGE):
     """
     ドキュメントファイルを読み込み、処理してデータベースに保存する
 
@@ -417,7 +427,8 @@ def load_document(file_path, server_directory, document_metadata):
     """
     return load_document_util(
         file_path, server_directory, document_metadata,
-        pool, DEFAULT_COLLECTION_NAME, generate_unique_id
+        pool, DEFAULT_COLLECTION_NAME, generate_unique_id,
+        lang=lang,
     )
 
 
@@ -432,7 +443,8 @@ def split_document_by_unstructured(doc_id, chunks_by, chunks_max_size,
                                    chunks_overlap_size,
                                    chunks_split_by, chunks_split_by_custom,
                                    chunks_language, chunks_normalize,
-                                   chunks_normalize_options):
+                                   chunks_normalize_options,
+                                   lang: str = DEFAULT_LANGUAGE):
     """
     unstructured形式のドキュメントを分割し、チャンクをデータベースに保存する
 
@@ -442,7 +454,8 @@ def split_document_by_unstructured(doc_id, chunks_by, chunks_max_size,
         doc_id, chunks_by, chunks_max_size,
         chunks_overlap_size, chunks_split_by, chunks_split_by_custom,
         chunks_language, chunks_normalize, chunks_normalize_options,
-        pool, DEFAULT_COLLECTION_NAME, get_server_path, generate_embedding_response
+        pool, DEFAULT_COLLECTION_NAME, get_server_path, generate_embedding_response,
+        lang=lang,
     )
 
 
@@ -459,7 +472,7 @@ def on_select_split_document_chunks_result(evt: gr.SelectData, df: pd.DataFrame)
         selected_row['CHUNK_DATA']
 
 
-def update_document_chunks_result_detail(doc_id, df: pd.DataFrame, chunk_id, chunk_data):
+def update_document_chunks_result_detail(doc_id, df: pd.DataFrame, chunk_id, chunk_data, lang: str = DEFAULT_LANGUAGE):
     """
     ドキュメントチャンク結果詳細を更新する
 
@@ -467,7 +480,8 @@ def update_document_chunks_result_detail(doc_id, df: pd.DataFrame, chunk_id, chu
     """
     return update_document_chunks_result_detail_with_validation(
         doc_id, df, chunk_id, chunk_data,
-        pool, DEFAULT_COLLECTION_NAME, generate_embedding_response
+        pool, DEFAULT_COLLECTION_NAME, generate_embedding_response,
+        lang=lang,
     )
 
 
@@ -475,7 +489,8 @@ def embed_save_document_by_unstructured(doc_id, chunks_by, chunks_max_size,
                                         chunks_overlap_size,
                                         chunks_split_by, chunks_split_by_custom,
                                         chunks_language, chunks_normalize,
-                                        chunks_normalize_options):
+                                        chunks_normalize_options,
+                                        lang: str = DEFAULT_LANGUAGE):
     """
     unstructured形式のドキュメントに対して埋め込みベクトルを生成し、データベースに保存する
 
@@ -485,15 +500,16 @@ def embed_save_document_by_unstructured(doc_id, chunks_by, chunks_max_size,
         doc_id, chunks_by, chunks_max_size,
         chunks_overlap_size, chunks_split_by, chunks_split_by_custom,
         chunks_language, chunks_normalize, chunks_normalize_options,
-        pool, DEFAULT_COLLECTION_NAME, get_server_path
+        pool, DEFAULT_COLLECTION_NAME, get_server_path,
+        lang=lang,
     )
 
 
-def generate_query(query_text, generate_query_radio):
+def generate_query(query_text, generate_query_radio, lang: str = DEFAULT_LANGUAGE):
     has_error = False
     if not query_text:
         has_error = True
-        gr.Warning("クエリを入力してください")
+        gr.Warning(t("warn_enter_query", lang))
     if has_error:
         return gr.Textbox(value=""), gr.Textbox(value=""), gr.Textbox(value="")
 
@@ -721,7 +737,8 @@ def search_document(
         answer_by_one_checkbox_input,
         extend_first_chunk_size_input,
         extend_around_chunk_size_input,
-        use_image
+        use_image,
+        lang: str = DEFAULT_LANGUAGE,
 ):
     """
     類似度検索を使用して質問に関連する分割を取得するためのラッパー関数
@@ -747,7 +764,8 @@ def search_document(
         answer_by_one_checkbox_input,
         extend_first_chunk_size_input,
         extend_around_chunk_size_input,
-        use_image
+        use_image,
+        lang=lang,
     )
 
 
@@ -760,7 +778,8 @@ async def chat_document(
         query_text,
         doc_id_all_checkbox_input,
         doc_id_checkbox_group_input,
-        rag_prompt_template
+        rag_prompt_template,
+        lang: str = DEFAULT_LANGUAGE,
 ):
     """
     検索結果を使用してLLMとチャットするためのラッパー関数
@@ -774,7 +793,8 @@ async def chat_document(
             query_text,
             doc_id_all_checkbox_input,
             doc_id_checkbox_group_input,
-            rag_prompt_template
+            rag_prompt_template,
+            lang=lang,
     ):
         yield result
 
@@ -791,6 +811,7 @@ async def append_citation(
         oci_cohere_command_a_answer_text,
         oci_meta_llama_4_scout_answer_text,
         openai_compatible_answer_text,
+        lang: str = DEFAULT_LANGUAGE,
 ):
     """
     LLMの回答に引用情報を追加するためのラッパー関数
@@ -807,18 +828,19 @@ async def append_citation(
             oci_cohere_command_a_answer_text,
             oci_meta_llama_4_scout_answer_text,
             openai_compatible_answer_text,
+            lang=lang,
     ):
         yield result
 
 
 async def process_single_image_streaming(image_url, query_text, llm_answer_checkbox_group, target_models, image_index,
-                                         doc_id, img_id, custom_image_prompt=None):
+                                         doc_id, img_id, custom_image_prompt=None, lang: str = DEFAULT_LANGUAGE):
     """
     単一画像を選択されたLLMモデルで処理し、ストリーミング形式で回答を返すためのラッパー関数
     """
     async for result in process_single_image_streaming_util(
             image_url, query_text, llm_answer_checkbox_group, target_models, image_index,
-            doc_id, img_id, custom_image_prompt
+            doc_id, img_id, custom_image_prompt, lang=lang
     ):
         yield result
 
@@ -834,6 +856,7 @@ async def process_image_answers_streaming(
         openai_compatible_image_answer_text,
         image_limit_k=5,
         custom_image_prompt=None,
+        lang: str = DEFAULT_LANGUAGE,
 ):
     """
     Vision 回答がオンの場合、検索結果から画像データを取得し、
@@ -851,7 +874,8 @@ async def process_image_answers_streaming(
             oci_meta_llama_4_scout_image_answer_text,
             openai_compatible_image_answer_text,
             image_limit_k,
-            custom_image_prompt
+            custom_image_prompt,
+            lang=lang,
     ):
         yield result
 
@@ -868,7 +892,7 @@ def eval_by_human(query_id, llm_name, human_evaluation_result, user_comment):
     return eval_by_human_util(query_id, llm_name, human_evaluation_result, user_comment, pool)
 
 
-def generate_eval_result_file():
+def generate_eval_result_file(lang: str = DEFAULT_LANGUAGE):
     print("in generate_eval_result_file() start...")
 
     with pool.acquire() as conn:
@@ -907,29 +931,32 @@ def generate_eval_result_file():
 
             print(f"{result_df=}")
 
-            # 列名を日文に変更
+            col_vision = t("col_vision_answer", lang)
+            col_created = t("col_created_date", lang)
+
+            # 列名を選択言語に変更
             result_df.rename(columns={
-                'QUERY_ID': 'クエリID',
-                'QUERY': 'クエリ',
-                'STANDARD_ANSWER': '標準回答',
-                'SQL': '使用されたSQL',
-                'LLM_NAME': 'LLM モデル',
-                'LLM_ANSWER': 'LLM メッセージ',
-                'VLM_ANSWER': 'Vision 回答',
-                'RAGAS_EVALUATION_RESULT': 'LLM 評価結果',
-                'HUMAN_EVALUATION_RESULT': 'Human 評価結果',
-                'USER_COMMENT': 'Human コメント',
-                'CREATED_DATE': '作成日時'
+                'QUERY_ID': t("col_query_id", lang),
+                'QUERY': t("col_query", lang),
+                'STANDARD_ANSWER': t("col_standard_answer", lang),
+                'SQL': t("col_used_sql", lang),
+                'LLM_NAME': t("col_llm_model", lang),
+                'LLM_ANSWER': t("col_llm_message", lang),
+                'VLM_ANSWER': col_vision,
+                'RAGAS_EVALUATION_RESULT': t("col_llm_eval_result", lang),
+                'HUMAN_EVALUATION_RESULT': t("col_human_eval_result", lang),
+                'USER_COMMENT': t("col_human_comment", lang),
+                'CREATED_DATE': col_created,
             }, inplace=True)
 
             print(f"{result_df=}")
 
             # 必要に応じてcreated_date列をdatetime型に変換
-            result_df['作成日時'] = pd.to_datetime(result_df['作成日時'], format='%Y-%m-%d %H:%M:%S')
+            result_df[col_created] = pd.to_datetime(result_df[col_created], format='%Y-%m-%d %H:%M:%S')
 
             # Vision回答からbase64画像情報を削除
-            if 'Vision 回答' in result_df.columns:
-                result_df['Vision 回答'] = result_df['Vision 回答'].apply(
+            if col_vision in result_df.columns:
+                result_df[col_vision] = result_df[col_vision].apply(
                     lambda x: remove_base64_images_from_text(x) if pd.notna(x) else x
                 )
 
@@ -941,7 +968,7 @@ def generate_eval_result_file():
                 result_df.to_excel(writer, sheet_name='Sheet1', index=False)
 
             print(f"Excelファイルが {filepath} に保存されました")
-            gr.Info("評価レポートの生成が完了しました")
+            gr.Info(t("info_eval_report_generated", lang))
             return gr.DownloadButton(value=filepath, visible=True)
 
 
@@ -995,11 +1022,11 @@ def insert_query_result(
     )
 
 
-def delete_document(server_directory, doc_ids):
+def delete_document(server_directory, doc_ids, lang: str = DEFAULT_LANGUAGE):
     """
     指定されたドキュメントを削除するためのラッパー関数
     """
-    return delete_document_util(pool, DEFAULT_COLLECTION_NAME, server_directory, doc_ids)
+    return delete_document_util(pool, DEFAULT_COLLECTION_NAME, server_directory, doc_ids, lang=lang)
 
 
 theme = gr.themes.Default(
@@ -1009,13 +1036,12 @@ theme = gr.themes.Default(
 
 with gr.Blocks(css=custom_css, theme=theme) as app:
     lang_state = gr.State(value="en")
-    help_open_state = gr.State(value=False)
 
     with gr.Row(elem_classes="header_top_row"):
         with gr.Column(scale=1, min_width=240, elem_classes="header_spacer_col"):
             pass
         with gr.Column(scale=2, elem_classes="header_title_col"):
-            gr.Markdown(value="# RAG精度あげたろう", elem_classes="main_Header")
+            app_title_md = gr.Markdown(value=t("app_title", DEFAULT_LANGUAGE), elem_classes="main_Header")
         with gr.Column(scale=1, min_width=240, elem_classes="header_lang_col"):
             with gr.Row(elem_classes="top_lang_bar"):
                 lang_en_btn = gr.Button(
@@ -1037,21 +1063,18 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                     elem_classes="help_circle_btn",
                 )
 
-    lang_help_markdown = gr.Markdown(
-        value="**Language Switch:** Click **English** or **日本語** to switch the UI language without clearing your current inputs.",
-        visible=False,
-        elem_classes="lang_help_box",
+    app_subtitle_md = gr.Markdown(
+        value=t("app_subtitle", DEFAULT_LANGUAGE),
+        elem_classes="sub_Header",
     )
-    gr.Markdown(value="### LLM＆RAG精度評価ツール",
-                elem_classes="sub_Header")
 
     query_id_state = gr.State()
     openai_compatible_llm_name_state = gr.State(value=get_openai_compatible_llm_name())
 
     with gr.Tabs() as tabs:
-        with gr.TabItem(label="環境設定") as tab_setting:
-            with gr.TabItem(label="OCI GenAIの設定*") as tab_create_oci_cred:
-                with gr.Accordion(label="使用されたSQL", open=False) as tab_create_oci_cred_sql_accordion:
+        with gr.TabItem(label=t("tab_setting", DEFAULT_LANGUAGE)) as tab_setting:
+            with gr.TabItem(label=t("tab_create_oci_cred", DEFAULT_LANGUAGE)) as tab_create_oci_cred:
+                with gr.Accordion(label=t("used_sql", DEFAULT_LANGUAGE), open=False) as tab_create_oci_cred_sql_accordion:
                     tab_create_oci_cred_sql_text = gr.Textbox(
                         label="SQL",
                         show_label=False,
@@ -1100,33 +1123,33 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                         )
                 with gr.Row():
                     with gr.Column():
-                        tab_create_oci_clear_button = gr.ClearButton(value="クリア")
+                        tab_create_oci_clear_button = gr.ClearButton(value=t("clear", DEFAULT_LANGUAGE))
                     with gr.Column():
-                        tab_create_oci_cred_button = gr.Button(value="設定/再設定", variant="primary")
-                with gr.Accordion(label="OCI GenAIのテスト", open=False) as tab_create_oci_cred_test_accordion:
+                        tab_create_oci_cred_button = gr.Button(value=t("configure_reconfigure", DEFAULT_LANGUAGE), variant="primary")
+                with gr.Accordion(label=t("oci_test_accordion", DEFAULT_LANGUAGE), open=False) as tab_create_oci_cred_test_accordion:
                     with gr.Row():
                         with gr.Column():
                             tab_create_oci_cred_test_query_text = gr.Textbox(
-                                label="テキスト",
+                                label=t("oci_test_text_label", DEFAULT_LANGUAGE),
                                 lines=1,
                                 max_lines=1,
-                                value="こんにちわ"
+                                value=t("oci_test_text_default", DEFAULT_LANGUAGE)
                             )
                     with gr.Row():
                         with gr.Column():
                             tab_create_oci_cred_test_vector_text = gr.Textbox(
-                                label="ベクトル",
+                                label=t("oci_test_vector_label", DEFAULT_LANGUAGE),
                                 lines=10,
                                 max_lines=10,
                                 autoscroll=False
                             )
                     with gr.Row():
                         with gr.Column():
-                            tab_create_oci_cred_test_button = gr.Button(value="テスト", variant="primary")
-            with gr.TabItem(label="Autonomous Database") as tab_adb:
-                build_adb_tab(pool)
-            with gr.TabItem(label="テーブルの作成*") as tab_create_table:
-                with gr.Accordion(label="使用されたSQL", open=False) as tab_create_table_sql_accordion:
+                            tab_create_oci_cred_test_button = gr.Button(value=t("test", DEFAULT_LANGUAGE), variant="primary")
+            with gr.TabItem(label=t("tab_adb", DEFAULT_LANGUAGE)) as tab_adb:
+                adb_components = build_adb_tab(pool, lang_state=lang_state)
+            with gr.TabItem(label=t("tab_create_table", DEFAULT_LANGUAGE)) as tab_create_table:
+                with gr.Accordion(label=t("used_sql", DEFAULT_LANGUAGE), open=False) as tab_create_table_sql_accordion:
                     tab_create_table_sql_text = gr.Textbox(
                         label="SQL",
                         show_label=False,
@@ -1138,8 +1161,8 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                     )
                 with gr.Row():
                     with gr.Column():
-                        tab_create_table_button = gr.Button(value="作成/再作成", variant="primary")
-            with gr.TabItem(label="OpenAI-Compatibleの設定(オプション)") as tab_create_openai_cred:
+                        tab_create_table_button = gr.Button(value=t("create_recreate", DEFAULT_LANGUAGE), variant="primary")
+            with gr.TabItem(label=t("tab_create_openai_cred", DEFAULT_LANGUAGE)) as tab_create_openai_cred:
                 with gr.Row():
                     with gr.Column():
                         tab_create_openai_cred_base_url_text = gr.Textbox(
@@ -1167,15 +1190,15 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                 with gr.Row():
                     with gr.Column():
                         tab_create_openai_cred_project_text = gr.Textbox(
-                            label="Project (オプション)",
+                            label=t("project_optional", DEFAULT_LANGUAGE),
                             lines=1,
                             interactive=True,
                             value=os.environ.get("OPENAI_PROJECT", "")
                         )
                 with gr.Row():
                     with gr.Column():
-                        tab_create_openai_cred_button = gr.Button(value="設定/再設定", variant="primary")
-            with gr.TabItem(label="Langfuseの設定(オプション)") as tab_create_langfuse_cred:
+                        tab_create_openai_cred_button = gr.Button(value=t("configure_reconfigure", DEFAULT_LANGUAGE), variant="primary")
+            with gr.TabItem(label=t("tab_create_langfuse_cred", DEFAULT_LANGUAGE)) as tab_create_langfuse_cred:
                 with gr.Row():
                     with gr.Column():
                         tab_create_langfuse_cred_secret_key_text = gr.Textbox(
@@ -1201,18 +1224,18 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                         )
                 with gr.Row():
                     with gr.Column():
-                        tab_create_langfuse_cred_button = gr.Button(value="設定/再設定", variant="primary")
-        with gr.TabItem(label="LLM評価") as tab_llm_evaluation:
-            with gr.TabItem(label="LLMとチャット") as tab_chat_with_llm:
+                        tab_create_langfuse_cred_button = gr.Button(value=t("configure_reconfigure", DEFAULT_LANGUAGE), variant="primary")
+        with gr.TabItem(label=t("tab_llm_evaluation", DEFAULT_LANGUAGE)) as tab_llm_evaluation:
+            with gr.TabItem(label=t("tab_chat_with_llm", DEFAULT_LANGUAGE)) as tab_chat_with_llm:
                 with gr.Row():
                     with gr.Column():
                         tab_chat_with_llm_answer_checkbox_group = gr.CheckboxGroup(
                             get_llm_answer_choices(),
-                            label="LLM モデル*",
+                            label=t("llm_models_required", DEFAULT_LANGUAGE),
                             value=[]
                         )
                 with gr.Accordion(
-                        label="OCI XAI Grok-4.3 メッセージ",
+                        label=t("grok_messages", DEFAULT_LANGUAGE),
                         visible=False,
                         open=True
                 ) as tab_chat_with_llm_oci_xai_grok_4_accordion:
@@ -1223,7 +1246,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                         max_height=300
                     )
                 with gr.Accordion(
-                        label="OCI Command-A メッセージ",
+                        label=t("command_a_messages", DEFAULT_LANGUAGE),
                         visible=False,
                         open=True
                 ) as tab_chat_with_llm_oci_cohere_command_a_accordion:
@@ -1234,7 +1257,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                         max_height=300
                     )
                 with gr.Accordion(
-                        label="OCI Llama 4 Scout 17b メッセージ",
+                        label=t("llama_scout_messages", DEFAULT_LANGUAGE),
                         visible=False,
                         open=True
                 ) as tab_chat_with_llm_oci_meta_llama_4_scout_accordion:
@@ -1245,7 +1268,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                         max_height=300
                     )
                 with gr.Accordion(
-                        label=get_openai_compatible_message_label(),
+                        label=get_openai_compatible_message_label(DEFAULT_LANGUAGE),
                         visible=False,
                         open=True
                 ) as tab_chat_with_llm_openai_compatible_accordion:
@@ -1255,21 +1278,18 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                         min_height=200,
                         max_height=300
                     )
-                with gr.Accordion(open=False, label="システム・メッセージ"):
-                    #                     tab_chat_with_llm_system_text = gr.Textbox(label="システム・メッセージ*", show_label=False, lines=5,
-                    #                                                                max_lines=15,
-                    #                                                                value="You are a helpful assistant. \n\
-                    # Please respond to me in the same language I use for my messages. \n\
-                    # If I switch languages, please switch your responses accordingly.")
+                with gr.Accordion(open=False, label=t("system_message", DEFAULT_LANGUAGE)) as tab_chat_with_llm_system_accordion:
                     tab_chat_with_llm_system_text = gr.Textbox(
-                        label="システム・メッセージ*",
+                        label=t("system_message_required", DEFAULT_LANGUAGE),
                         show_label=False,
                         lines=5,
                         max_lines=15,
                         value=get_chat_system_message()
                     )
-                with gr.Accordion(open=False,
-                                  label="画像ファイル(オプション) - OCI XAI Grok-4.3、OCI Llama-4-Scout、OpenAI-Compatibleモデルを利用する場合に限り、この画像入力が適用されます。"):
+                with gr.Accordion(
+                        open=False,
+                        label=t("chat_image_accordion", DEFAULT_LANGUAGE),
+                ) as tab_chat_with_llm_image_accordion:
                     tab_chat_with_llm_query_image = gr.Image(
                         label="",
                         interactive=True,
@@ -1280,22 +1300,22 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                 with gr.Row():
                     with gr.Column():
                         tab_chat_with_llm_query_text = gr.Textbox(
-                            label="ユーザー・メッセージ*",
+                            label=t("user_message_required", DEFAULT_LANGUAGE),
                             lines=2,
                             max_lines=5
                         )
                 with gr.Row():
                     with gr.Column():
-                        tab_chat_with_llm_clear_button = gr.ClearButton(value="クリア")
+                        tab_chat_with_llm_clear_button = gr.ClearButton(value=t("clear", DEFAULT_LANGUAGE))
                     with gr.Column():
-                        tab_chat_with_llm_chat_button = gr.Button(value="送信", variant="primary")
-        with gr.TabItem(label="RAG評価", elem_classes="inner_tab") as tab_rag_evaluation:
-            with gr.TabItem(label="Step-0.前処理") as tab_convert_document:
+                        tab_chat_with_llm_chat_button = gr.Button(value=t("send", DEFAULT_LANGUAGE), variant="primary")
+        with gr.TabItem(label=t("tab_rag_evaluation", DEFAULT_LANGUAGE), elem_classes="inner_tab") as tab_rag_evaluation:
+            with gr.TabItem(label=t("tab_convert_document", DEFAULT_LANGUAGE)) as tab_convert_document:
                 with gr.TabItem(label="Pdf2Markdown") as tab_convert_pdf_to_markdown_document:
                     with gr.Row():
                         with gr.Column():
                             tab_convert_document_convert_pdf_to_markdown_file_text = gr.File(
-                                label="変換前のファイル*",
+                                label=t("source_file_required", DEFAULT_LANGUAGE),
                                 file_types=[
                                     ".pdf"
                                 ],
@@ -1305,57 +1325,53 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                     with gr.Row():
                         with gr.Column():
                             tab_convert_document_convert_pdf_to_markdown_button = gr.Button(
-                                value="PdfをMarkdownへ変換",
+                                value=t("convert_pdf_to_md_btn", DEFAULT_LANGUAGE),
                                 variant="primary")
                 with gr.TabItem(label="Excel2Text") as tab_convert_excel_to_text_document:
                     with gr.Row():
                         with gr.Column():
                             tab_convert_document_convert_excel_to_text_file_text = gr.File(
-                                label="変換前のファイル*",
+                                label=t("source_file_required", DEFAULT_LANGUAGE),
                                 file_types=[
                                     ".csv", ".xls", ".xlsx"
                                 ],
                                 type="filepath",
                                 interactive=True,
                             )
-                    with gr.Accordion(label="構造化設定", open=False):
+                    with gr.Accordion(label=t("structured_settings", DEFAULT_LANGUAGE), open=False) as tab_convert_excel_settings_accordion:
                         with gr.Row():
                             tab_convert_document_excel_mode = gr.Radio(
-                                choices=[
-                                    ("自動判定", "auto"),
-                                    ("表形式", "table"),
-                                    ("作業手順形式", "procedure"),
-                                ],
+                                choices=get_excel_mode_choices(DEFAULT_LANGUAGE),
                                 value="auto",
-                                label="変換モード",
+                                label=t("conversion_mode", DEFAULT_LANGUAGE),
                             )
                             tab_convert_document_excel_excluded_sheets = gr.Textbox(
                                 value="質問,QA,Q&A,Answer,Answers",
-                                label="除外するシート",
-                                info="カンマ区切り。質問・模範回答シートはRAGへ登録しないでください。",
+                                label=t("excluded_sheets", DEFAULT_LANGUAGE),
+                                info=t("excluded_sheets_info", DEFAULT_LANGUAGE),
                             )
                         with gr.Row():
                             tab_convert_document_excel_include_hidden = gr.Checkbox(
                                 value=False,
-                                label="非表示シートも読み込む",
+                                label=t("include_hidden_sheets", DEFAULT_LANGUAGE),
                             )
                             tab_convert_document_excel_max_block_chars = gr.Number(
                                 value=3000,
                                 minimum=512,
                                 maximum=30000,
                                 precision=0,
-                                label="証拠ブロック最大文字数",
+                                label=t("max_block_chars", DEFAULT_LANGUAGE),
                             )
                     with gr.Row():
                         with gr.Column():
                             tab_convert_excel_to_text_button = gr.Button(
-                                value="ExcelをTextへ変換",
+                                value=t("convert_excel_to_text_btn", DEFAULT_LANGUAGE),
                                 variant="primary")
                 with gr.TabItem(label="Word2Text") as tab_convert_word_to_text_document:
                     with gr.Row():
                         with gr.Column():
                             tab_convert_document_convert_word_to_text_file_text = gr.File(
-                                label="変換前のファイル*",
+                                label=t("source_file_required", DEFAULT_LANGUAGE),
                                 file_types=[".docx"],
                                 type="filepath",
                                 interactive=True,
@@ -1367,89 +1383,89 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                                 minimum=512,
                                 maximum=30000,
                                 precision=0,
-                                label="証拠ブロック最大文字数",
+                                label=t("max_block_chars", DEFAULT_LANGUAGE),
                             )
                     with gr.Row():
                         with gr.Column():
                             tab_convert_word_to_text_button = gr.Button(
-                                value="WordをTextへ変換",
+                                value=t("convert_word_to_text_btn", DEFAULT_LANGUAGE),
                                 variant="primary")
                 with gr.TabItem(label="Xml2Text", visible=True) as tab_convert_xml_to_text_document:
                     with gr.Row():
                         with gr.Column():
                             tab_convert_document_convert_xml_to_text_file_text = gr.File(
-                                label="変換前のファイル*（読み取りエラーが発生した場合は、UTF-8エンコーディングをご使用ください。）",
+                                label=t("source_file_utf8_required", DEFAULT_LANGUAGE),
                                 file_types=[
                                     ".xml",
                                 ],
                                 type="filepath",
                                 interactive=True,
                             )
-                    with gr.Accordion(label="タグ設定", open=True):
+                    with gr.Accordion(label=t("tag_settings", DEFAULT_LANGUAGE), open=True) as tab_convert_xml_tag_settings_accordion:
                         with gr.Row():
                             with gr.Column(scale=1):
                                 # 前置きタグ
                                 tab_convert_document_convert_xml_prefix_tag_text = gr.Textbox(
-                                    label="前置きタグ",
+                                    label=t("prefix_tag_label", DEFAULT_LANGUAGE),
                                     lines=1,
                                     interactive=True,
                                     placeholder="prefix1,prefix2,...",
-                                    info="コンテンツの前に追加されるタグを指定します。"
+                                    info=t("prefix_tag_info", DEFAULT_LANGUAGE)
                                 )
                             with gr.Column(scale=1):
                                 # 主タグ
                                 tab_convert_document_convert_xml_main_tag_text = gr.Textbox(
-                                    label="主タグ*",
+                                    label=t("main_tag_label", DEFAULT_LANGUAGE),
                                     lines=1,
                                     interactive=True,
                                     placeholder="tag",
-                                    info="メインコンテンツを囲むタグ名を指定します。必須項目です。"
+                                    info=t("main_tag_info", DEFAULT_LANGUAGE)
                                 )
                             with gr.Column(scale=1):
                                 # マージするかどうかのチェックボックス
                                 tab_convert_document_convert_xml_merge_checkbox = gr.Checkbox(
-                                    label="マージする",
+                                    label=t("merge_label", DEFAULT_LANGUAGE),
                                     value=True,
                                     interactive=True,
-                                    info="複数のタグをマージして処理します。同じタグ名の要素を統合する際に使用します。"
+                                    info=t("merge_info", DEFAULT_LANGUAGE)
                                 )
                         with gr.Row():
                             with gr.Column(scale=1):
                                 # グローバルタグ
                                 tab_convert_document_convert_xml_global_tag_text = gr.Textbox(
-                                    label="グローバルタグ",
+                                    label=t("global_tag_label", DEFAULT_LANGUAGE),
                                     lines=1,
                                     interactive=True,
                                     placeholder="tag1,tag2,...",
-                                    info="主タグと同じ親要素内から検索するタグ名をカンマ区切りで指定します。主タグの親要素内から指定されたタグを検索し、テキスト内容と属性を抽出します。"
+                                    info=t("global_tag_info", DEFAULT_LANGUAGE)
                                 )
                             with gr.Column(scale=1):
                                 # 固定タグ
                                 tab_convert_document_convert_xml_fixed_tag_text = gr.Textbox(
-                                    label="固定タグ",
+                                    label=t("fixed_tag_label", DEFAULT_LANGUAGE),
                                     lines=1,
                                     interactive=True,
                                     placeholder="key1=value1,key2=value2,...",
-                                    info="変換時に固定的に使用されるタグ名を指定します。"
+                                    info=t("fixed_tag_info", DEFAULT_LANGUAGE)
                                 )
                             with gr.Column(scale=1):
                                 # 置換タグ
                                 tab_convert_document_convert_xml_replace_tag_text = gr.Textbox(
-                                    label="置換タグ",
+                                    label=t("replace_tag_label", DEFAULT_LANGUAGE),
                                     lines=1,
                                     interactive=True,
                                     placeholder="old_tag1=new_tag1,old_tag2=new_tag2,...",
-                                    info="既存のタグを別のタグに置換する際の設定を指定します。"
+                                    info=t("replace_tag_info", DEFAULT_LANGUAGE)
                                 )
                         with gr.Row(visible=False):
                             with gr.Column(scale=1):
                                 # 後付けタグ
                                 tab_convert_document_convert_xml_suffix_tag_text = gr.Textbox(
-                                    label="後付けタグ",
+                                    label=t("suffix_tag_label", DEFAULT_LANGUAGE),
                                     lines=1,
                                     interactive=True,
                                     placeholder="suffix1,suffix2,...",
-                                    info="コンテンツの後に追加されるタグを指定します。",
+                                    info=t("suffix_tag_info", DEFAULT_LANGUAGE),
                                     visible=False,
                                 )
                             with gr.Column(scale=1):
@@ -1459,13 +1475,13 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                     with gr.Row():
                         with gr.Column():
                             tab_convert_xml_to_text_button = gr.Button(
-                                value="XmlをTextへ変換",
+                                value=t("convert_xml_to_text_btn", DEFAULT_LANGUAGE),
                                 variant="primary")
                 with gr.TabItem(label="Json2Text", visible=True) as tab_convert_json_to_text_document:
                     with gr.Row():
                         with gr.Column():
                             tab_convert_document_convert_json_to_text_file_text = gr.File(
-                                label="変換前のファイル*（読み取りエラーが発生した場合は、UTF-8エンコーディングをご使用ください。）",
+                                label=t("source_file_utf8_required", DEFAULT_LANGUAGE),
                                 file_types=[
                                     ".json",
                                 ],
@@ -1475,12 +1491,12 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                     with gr.Row():
                         with gr.Column():
                             tab_convert_json_to_text_button = gr.Button(
-                                value="JsonをTextへ変換",
+                                value=t("convert_json_to_text_btn", DEFAULT_LANGUAGE),
                                 variant="primary")
-            with gr.TabItem(label="Step-1.読込み") as tab_load_document:
-                with gr.Accordion(label="使用されたSQL", open=False) as tab_load_document_sql_accordion:
+            with gr.TabItem(label=t("tab_load_document", DEFAULT_LANGUAGE)) as tab_load_document:
+                with gr.Accordion(label=t("used_sql", DEFAULT_LANGUAGE), open=False) as tab_load_document_sql_accordion:
                     tab_load_document_output_sql_text = gr.Textbox(
-                        label="使用されたSQL",
+                        label=t("used_sql", DEFAULT_LANGUAGE),
                         show_label=False,
                         lines=10,
                         autoscroll=False,
@@ -1496,14 +1512,14 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                 with gr.Row(visible=False):
                     with gr.Column():
                         tab_load_document_page_count_text = gr.Textbox(
-                            label="ページ数",
+                            label=t("page_count", DEFAULT_LANGUAGE),
                             lines=1,
                             interactive=False
                         )
                 with gr.Row():
                     with gr.Column():
                         tab_load_document_page_content_text = gr.Textbox(
-                            label="コンテンツ（先頭部分）",
+                            label=t("content_preview", DEFAULT_LANGUAGE),
                             lines=15,
                             max_lines=15,
                             autoscroll=False,
@@ -1513,7 +1529,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                 with gr.Row():
                     with gr.Column():
                         tab_load_document_file_text = gr.File(
-                            label="ファイル*（.txt または .md ファイルで読み取りエラーが発生した場合は、UTF-8エンコーディングをご使用ください。）",
+                            label=t("load_file_required", DEFAULT_LANGUAGE),
                             file_types=[
                                 ".txt", ".csv", ".doc", ".docx", ".epub", ".image",
                                 ".md", ".msg", ".odt", ".org", ".pdf", ".ppt",
@@ -1524,28 +1540,27 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                             type="filepath")
                     with gr.Column():
                         tab_load_document_server_directory_text = gr.Text(
-                            label="サーバー・ディレクトリ*",
+                            label=t("server_directory_required", DEFAULT_LANGUAGE),
                             value="/u01/data/no1rag/"
                         )
                 with gr.Row():
                     with gr.Column():
                         tab_load_document_metadata_text = gr.Textbox(
-                            label="メタデータ(オプション)",
+                            label=t("metadata_optional", DEFAULT_LANGUAGE),
                             lines=1,
                             max_lines=1,
                             autoscroll=True,
                             show_copy_button=False,
                             interactive=True,
-                            info="key1=value1,key2=value2,... の形式で入力してください。\"'などの記号はサポートしていません。",
+                            info=t("metadata_optional_info", DEFAULT_LANGUAGE),
                             placeholder="key1=value1,key2=value2,..."
                         )
                 with gr.Row():
                     with gr.Column():
-                        tab_load_document_load_button = gr.Button(value="読込み", variant="primary")
-            with gr.TabItem(label="Step-2.分割・ベクトル化・保存") as tab_split_document:
-                # with gr.Accordion("UTL_TO_CHUNKS 設定*"):
+                        tab_load_document_load_button = gr.Button(value=t("load_btn", DEFAULT_LANGUAGE), variant="primary")
+            with gr.TabItem(label=t("tab_split_document", DEFAULT_LANGUAGE)) as tab_split_document:
                 with gr.Accordion(
-                        "CHUNKS 設定*(<FIXED_DELIMITER>という分割符がドキュメントに含まれている場合、チャンクは<FIXED_DELIMITER>分割され、MaxおよびOverlapの設定は無視されます。)"):
+                        t("chunks_settings_accordion", DEFAULT_LANGUAGE)) as tab_split_document_chunks_settings_accordion:
                     with gr.Row():
                         with gr.Column():
                             tab_split_document_chunks_language_radio = gr.Radio(
@@ -1556,7 +1571,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                                 ],
                                 value="JAPANESE",
                                 visible=False,
-                                info="Default value: JAPANESE。入力テキストの言語を指定。テキストに言語によって解釈が異なる可能性のある特定の文字(例えば、句読点や略語)が含まれる場合、この言語の指定は特に重要です。Oracle Database Globalization Support Guideに記載されているNLSでサポートされている言語名または略称を指定できる。"
+                                info=t("chunks_language_info", DEFAULT_LANGUAGE)
                             )
                         with gr.Column():
                             tab_split_document_chunks_by_radio = gr.Radio(
@@ -1569,7 +1584,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                                 ],
                                 value="WORDS",
                                 visible=False,
-                                info="Default value: BY WORDS。データ分割の方法を文字、単語、語彙トークンで指定。BY CHARACTERS: 文字数で計算して分割。BY WORDS: 単語数を計算して分割、単語ごとに空白文字が入る言語が対象、日本語、中国語、タイ語などの場合、各ネイティブ文字は単語（ユニグラム）としてみなされる。BY VOCABULARY: 語彙のトークン数を計算して分割、CREATE_VOCABULARYパッケージを使って、語彙登録が可能。",
+                                info=t("chunks_by_info", DEFAULT_LANGUAGE),
                             )
                     with gr.Row():
                         with gr.Column(scale=1):
@@ -1603,14 +1618,13 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                                 ],
                                 value="RECURSIVELY",
                                 visible=False,
-                                info="Default value: RECURSIVELY。テキストが最大サイズに達したときに、どうやって分割するかを指定。チャンクの適切な境界を定義するために使用する。NONE: MAX指定されている文字数、単語数、語彙トークン数に達したら分割。NEWLINE: MAX指定サイズを超えてテキストの行末で分割。BLANKLINE: 指定サイズを超えてBLANKLINE（2回の改行）の末尾で分割。SPACE: MAX指定サイズを超えて空白の行末で分割。RECURSIVELY: BLANKLINE, NEWLINE, SPACE, NONEの順に条件に応じて分割する。1.入力テキストがmax値以上の場合、最初の分割文字で分割、2.1.が失敗した場合に、2番目の分割文字で分割、3.分割文字が存在しない場合、テキスト中のどの位置においてもMAXで分割。SENTENCE: 文末の句読点で分割BY WORDSとBY VOCABULARYでのみ指定可能。MAX設定の仕方によっては必ず句読点で区切られるわけではないので注意。例えば、文がMAX値よりも大きい場合、MAX値で区切られる。MAX値よりも小さな文の場合で、2文以上がMAXの制限内に収まるのであれば1つに収める。CUSTOM: カスタム分割文字リストに基づいて分割、分割文字は最大16個まで、長さはそれぞれ10文字までで指定可能。"
+                                info=t("chunks_split_by_info", DEFAULT_LANGUAGE)
                             )
                         with gr.Column():
                             tab_split_document_chunks_split_by_custom_text = gr.Text(
-                                label="CUSTOM SPLIT CHARACTERS(SPLIT [BY] = CUSTOMの場合のみ有効)",
-                                # value="'\u3002', '.'",
+                                label=t("chunks_custom_label", DEFAULT_LANGUAGE),
                                 visible=False,
-                                info="カンマ区切りのカスタム分割文字リストに基づいて分割、分割文字は最大16個まで、長さはそれぞれ10文字までで指定可能。タブ (\t)、改行 (\n)、およびラインフィード (\r) のシーケンスのみを省略できる。たとえば、'<html>','</html>'"
+                                info=t("chunks_custom_info", DEFAULT_LANGUAGE)
                             )
                     with gr.Row():
                         with gr.Column():
@@ -1621,49 +1635,48 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                                          ("OPTIONS", "OPTIONS")],
                                 value="ALL",
                                 visible=False,
-                                info="Default value: ALL。ドキュメントをテキストに変換する際にありがちな問題について、自動的に前処理、後処理を実行し高品質なチャンクとして格納するために使用。NONE: 処理を行わない。ALL: マルチバイトの句読点をシングルバイトに正規化。OPTIONS: PUNCTUATION: スマート引用符、スマートハイフン、マルチバイト句読点をテキストに含める。WHITESPACE: 不要な文字を削除して空白を最小限に抑える例えば空白行はそのままに、余分な改行やスペース、タブを削除する。WIDECHAR: マルチバイト数字とローマ字をシングルバイトに正規化する"
+                                info=t("chunks_normalize_info", DEFAULT_LANGUAGE)
                             )
                         with gr.Column():
                             tab_split_document_chunks_normalize_options_checkbox_group = gr.CheckboxGroup(
-                                label="NORMALIZE OPTIONS(NORMALIZE = OPTIONSの場合のみ有効かつ必須)",
+                                label=t("chunks_normalize_options_label", DEFAULT_LANGUAGE),
                                 choices=[
                                     ("PUNCTUATION", "PUNCTUATION"),
                                     ("WHITESPACE", "WHITESPACE"),
                                     ("WIDECHAR", "WIDECHAR")],
                                 visible=False,
-                                info="ドキュメントをテキストに変換する際にありがちな問題について、自動的に前処理、後処理を実行し高品質なチャンクとして格納するために使用。PUNCTUATION: スマート引用符、スマートハイフン、マルチバイト句読点をテキストに含める。WHITESPACE: 不要な文字を削除して空白を最小限に抑える例えば空白行はそのままに、余分な改行やスペース、タブを削除する。WIDECHAR: マルチバイト数字とローマ字をシングルバイトに正規化する"
+                                info=t("chunks_normalize_options_info", DEFAULT_LANGUAGE)
                             )
 
                 with gr.Row():
                     with gr.Column():
-                        # doc_id_text = gr.Textbox(label="Doc ID*", lines=1)
                         tab_split_document_doc_id_radio = gr.Radio(
                             choices=[],
-                            label="ドキュメント*",
+                            label=t("documents_required", DEFAULT_LANGUAGE),
                         )
 
                 with gr.Row():
                     with gr.Column():
-                        tab_split_document_split_button = gr.Button(value="分割", variant="primary")
+                        tab_split_document_split_button = gr.Button(value=t("split_btn", DEFAULT_LANGUAGE), variant="primary")
                     with gr.Column():
                         tab_split_document_embed_save_button = gr.Button(
-                            value="ベクトル化して保存（データ量が多いと時間がかかる）",
+                            value=t("embed_save_btn", DEFAULT_LANGUAGE),
                             variant="primary"
                         )
 
-                with gr.Accordion(label="使用されたSQL", open=False) as tab_split_document_sql_accordion:
+                with gr.Accordion(label=t("used_sql", DEFAULT_LANGUAGE), open=False) as tab_split_document_sql_accordion:
                     tab_split_document_output_sql_text = gr.Textbox(
-                        label="使用されたSQL",
+                        label=t("used_sql", DEFAULT_LANGUAGE),
                         show_label=False,
                         lines=10,
                         autoscroll=False,
                         show_copy_button=True
                     )
                 with gr.Row():
-                    tab_split_document_chunks_count = gr.Textbox(label="チャンク数", lines=1)
+                    tab_split_document_chunks_count = gr.Textbox(label=t("chunks_count", DEFAULT_LANGUAGE), lines=1)
                 with gr.Row():
                     tab_split_document_chunks_result_dataframe = gr.Dataframe(
-                        label="チャンク結果",
+                        label=t("chunks_result", DEFAULT_LANGUAGE),
                         headers=["CHUNK_ID", "CHUNK_OFFSET", "CHUNK_LENGTH", "CHUNK_DATA"],
                         datatype=["str", "str", "str", "str"],
                         row_count=(1, "fixed"),
@@ -1671,7 +1684,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                         wrap=True,
                         column_widths=["10%", "10%", "10%", "70%"]
                     )
-                with gr.Accordion(label="チャンク詳細",
+                with gr.Accordion(label=t("chunks_detail", DEFAULT_LANGUAGE),
                                   open=True) as tab_split_document_chunks_result_detail:
                     with gr.Row():
                         with gr.Column():
@@ -1691,17 +1704,17 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                     with gr.Row():
                         with gr.Column():
                             tab_split_document_chunks_result_detail_update_button = gr.Button(
-                                value="更新",
+                                value=t("update", DEFAULT_LANGUAGE),
                                 variant="primary"
                             )
 
-            with gr.TabItem(label="Step-3.削除(オプション)") as tab_delete_document:
+            with gr.TabItem(label=t("tab_delete_document", DEFAULT_LANGUAGE)) as tab_delete_document:
                 with gr.Accordion(
-                        label="使用されたSQL",
+                        label=t("used_sql", DEFAULT_LANGUAGE),
                         open=False
                 ) as tab_delete_document_sql_accordion:
                     tab_delete_document_delete_sql = gr.Textbox(
-                        label="生成されたSQL",
+                        label=t("generated_sql", DEFAULT_LANGUAGE),
                         show_label=False,
                         lines=10,
                         autoscroll=False,
@@ -1710,34 +1723,33 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                 with gr.Row():
                     with gr.Column():
                         tab_delete_document_server_directory_text = gr.Text(
-                            label="サーバー・ディレクトリ*",
+                            label=t("server_directory_required", DEFAULT_LANGUAGE),
                             value="/u01/data/no1rag/"
                         )
                 with gr.Row():
                     with gr.Column():
-                        # doc_id_text = gr.Textbox(label="Doc ID*", lines=1)
                         tab_delete_document_doc_ids_checkbox_group = gr.CheckboxGroup(
                             choices=[],
-                            label="ドキュメント*",
+                            label=t("documents_required", DEFAULT_LANGUAGE),
                             type="value",
                             value=[],
                         )
                 with gr.Row():
                     with gr.Column():
-                        tab_delete_document_delete_button = gr.Button(value="削除", variant="primary")
-            with gr.TabItem(label="Step-4.ドキュメントとチャット") as tab_chat_document:
+                        tab_delete_document_delete_button = gr.Button(value=t("delete", DEFAULT_LANGUAGE), variant="primary")
+            with gr.TabItem(label=t("tab_chat_document", DEFAULT_LANGUAGE)) as tab_chat_document:
                 with gr.Row():
                     with gr.Column():
                         tab_chat_document_llm_answer_checkbox_group = gr.CheckboxGroup(
                             get_llm_answer_choices(),
-                            label="LLM モデル",
+                            label=t("llm_models", DEFAULT_LANGUAGE),
                             value=[]
                         )
                 with gr.Row():
                     with gr.Column(scale=1):
                         tab_chat_document_question_embedding_model_checkbox_group = gr.CheckboxGroup(
                             ["cohere/embed-v4.0"],
-                            label="Embedding モデル*",
+                            label=t("embedding_model_required", DEFAULT_LANGUAGE),
                             value="cohere/embed-v4.0",
                             interactive=False
                         )
@@ -1746,19 +1758,19 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                 with gr.Row():
                     with gr.Column():
                         tab_chat_document_top_k_slider = gr.Slider(
-                            label="類似検索 Top-K*",
+                            label=t("top_k_label", DEFAULT_LANGUAGE),
                             minimum=1,
                             maximum=100,
                             step=1,
-                            info="Default value: 20。類似度距離の低い順（=類似度の高い順）で上位K件のみを抽出する。",
+                            info=t("top_k_info", DEFAULT_LANGUAGE),
                             interactive=True,
                             value=20
                         )
                     with gr.Column():
                         tab_chat_document_threshold_value_slider = gr.Slider(
-                            label="類似検索閾値*",
+                            label=t("threshold_label", DEFAULT_LANGUAGE),
                             minimum=0.10,
-                            info="Default value: 0.70。類似度距離が閾値以下のデータのみを抽出する。",
+                            info=t("threshold_info", DEFAULT_LANGUAGE),
                             maximum=0.95,
                             step=0.05,
                             value=0.70
@@ -1770,37 +1782,37 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                                 "None",
                                 "oci_cohere/rerank-v4.0-fast",
                             ],
-                            label="Rerank モデル*", value="oci_cohere/rerank-v4.0-fast")
+                            label=t("rerank_model_required", DEFAULT_LANGUAGE), value="oci_cohere/rerank-v4.0-fast")
                     with gr.Column(scale=1):
                         gr.Markdown("&nbsp;")
                 with gr.Row():
                     with gr.Column():
                         tab_chat_document_reranker_top_k_slider = gr.Slider(
-                            label="Rerank Top-K*",
+                            label=t("rerank_top_k_label", DEFAULT_LANGUAGE),
                             minimum=1,
                             maximum=50,
                             step=1,
-                            info="Default value: 5。Rerank Scoreの高い順で上位K件のみを抽出する。",
+                            info=t("rerank_top_k_info", DEFAULT_LANGUAGE),
                             interactive=True,
                             value=5
                         )
                     with gr.Column():
                         tab_chat_document_reranker_threshold_slider = gr.Slider(
-                            label="Rerank Score 閾値*",
+                            label=t("rerank_threshold_label", DEFAULT_LANGUAGE),
                             minimum=0.0,
-                            info="Default value: 0.4。Rerank Scoreが閾値以上のデータのみを抽出する。",
+                            info=t("rerank_threshold_info", DEFAULT_LANGUAGE),
                             maximum=0.99,
                             step=0.01,
                             value=0.4,
                             interactive=True
                         )
-                with gr.Accordion("Advanced Settings", open=False):
+                with gr.Accordion(t("advanced_settings", DEFAULT_LANGUAGE), open=False) as tab_chat_document_advanced_settings_accordion:
                     with gr.Row():
                         with gr.Column():
                             tab_chat_document_answer_by_one_checkbox = gr.Checkbox(
-                                label="Highest-Ranked-One 文書による回答",
+                                label=t("answer_by_one_label", DEFAULT_LANGUAGE),
                                 value=False,
-                                info="他のすべての文書を無視し、最上位にランクされた1つの文書のみによって回答する。"
+                                info=t("answer_by_one_info", DEFAULT_LANGUAGE)
                             )
                         with gr.Column():
                             pass
@@ -1811,7 +1823,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                                 maximum=20,
                                 step=1,
                                 interactive=True,
-                                info="Default value: 0。類似検索の対象ドキュメント数を指定。0: 全部。1: 1個。2：2個。... n: n個。"
+                                info=t("partition_by_k_info", DEFAULT_LANGUAGE)
                             )
                     with gr.Row():
                         with gr.Column():
@@ -1821,7 +1833,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                                 step=1,
                                 interactive=True,
                                 value=0,
-                                info="Default value: 0。DISTANCE計算対象外。検索されたチャンクを拡張する数を指定。0: 拡張しない。 1: 最初の1個を拡張。2: 最初の2個を拡張。 ... n: 最初のn個を拡張。"
+                                info=t("extend_first_k_info", DEFAULT_LANGUAGE)
                             )
                         with gr.Column():
                             tab_chat_document_extend_around_chunk_size = gr.Slider(
@@ -1830,124 +1842,118 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                                 maximum=50, step=2,
                                 interactive=True,
                                 value=0,
-                                info="Default value: 0。DISTANCE計算対象外。検索されたチャンクを拡張する数を指定。0: 拡張しない。 2: 2個で前後それぞれ1個を拡張。4: 4個で前後それぞれ2個を拡張。... n: n個で前後それぞれn/2個を拡張。"
+                                info=t("extend_around_k_info", DEFAULT_LANGUAGE)
                             )
                     with gr.Row():
                         with gr.Column():
                             tab_chat_document_text_search_checkbox = gr.Checkbox(
-                                label="テキスト検索",
+                                label=t("text_search_label", DEFAULT_LANGUAGE),
                                 value=False,
-                                info="テキスト検索は元のクエリに限定され、クエリの拡張で生成されたクエリは無視される。"
+                                info=t("text_search_info", DEFAULT_LANGUAGE)
                             )
                         with gr.Column():
                             tab_chat_document_text_search_k_slider = gr.Slider(
-                                label="テキスト検索 Limit-K",
+                                label=t("text_search_k_label", DEFAULT_LANGUAGE),
                                 minimum=1,
                                 maximum=10,
                                 step=1,
                                 value=6,
-                                info="Default value: 6。テキスト検索に使用できる単語数の制限。"
+                                info=t("text_search_k_info", DEFAULT_LANGUAGE)
                             )
-                    with gr.Accordion(label="RAG Prompt 設定", open=False) as tab_chat_document_rag_prompt_accordion:
+                    with gr.Accordion(label=t("rag_prompt_accordion", DEFAULT_LANGUAGE), open=False) as tab_chat_document_rag_prompt_accordion:
                         with gr.Row():
                             with gr.Column():
                                 tab_chat_document_rag_prompt_text = gr.Textbox(
-                                    label="RAG Prompt テンプレート",
+                                    label=t("rag_prompt_label", DEFAULT_LANGUAGE),
                                     lines=15,
                                     max_lines=25,
                                     interactive=True,
                                     show_copy_button=True,
                                     value=get_langgpt_rag_prompt("{{context}}", "{{query_text}}", False, False),
-                                    info="RAGで使用されるpromptテンプレートです。{{context}}と{{query_text}}は実行時に置換されます。"
+                                    info=t("rag_prompt_info", DEFAULT_LANGUAGE)
                                 )
                         with gr.Row():
                             with gr.Column(scale=1):
                                 tab_chat_document_rag_prompt_reset_button = gr.Button(
-                                    value="デフォルトに戻す",
+                                    value=t("reset_to_default", DEFAULT_LANGUAGE),
                                     variant="secondary"
                                 )
                             with gr.Column(scale=1):
                                 tab_chat_document_rag_prompt_save_button = gr.Button(
-                                    value="保存",
+                                    value=t("save", DEFAULT_LANGUAGE),
                                     variant="primary",
                                     visible=False,
                                 )
                     with gr.Row():
                         with gr.Column():
                             tab_chat_document_include_citation_checkbox = gr.Checkbox(
-                                label="回答に引用を含める",
+                                label=t("include_citation_label", DEFAULT_LANGUAGE),
                                 value=False,
-                                info="回答には引用を含め、使用したコンテキストのみを引用として出力する。"
+                                info=t("include_citation_info", DEFAULT_LANGUAGE)
                             )
                         with gr.Column():
                             tab_chat_document_include_current_time_checkbox = gr.Checkbox(
-                                label="Promptに現在の時間を含める",
+                                label=t("include_current_time_label", DEFAULT_LANGUAGE),
                                 value=False,
-                                info="Promptに回答時の現在の時間を含めます。"
+                                info=t("include_current_time_info", DEFAULT_LANGUAGE)
                             )
                     with gr.Row():
                         with gr.Column(scale=1):
                             tab_chat_document_use_image_checkbox = gr.Checkbox(
-                                label="Vision 回答",
+                                label=t("use_image_label", DEFAULT_LANGUAGE),
                                 value=False,
-                                info="検索された画像データを専用のVisionモデルで解析し、より正確な回答を提供。オンの場合、Highest-Ranked-One、Extend-First-K、Extend-Around-K、回答に引用を含める、Promptに現在の時間を含める、LLM 評価の設定は無視される。"
+                                info=t("use_image_info", DEFAULT_LANGUAGE)
                             )
                         with gr.Column(scale=1):
                             tab_chat_document_image_limit_k_slider = gr.Slider(
-                                label="画像 Limit-K",
+                                label=t("image_limit_k_label", DEFAULT_LANGUAGE),
                                 minimum=1,
                                 maximum=10,
                                 step=1,
                                 value=3,
                                 visible=False,
-                                info="Vision 回答で使用する画像の最大数（1-10）"
+                                info=t("image_limit_k_info", DEFAULT_LANGUAGE)
                             )
                     with gr.Row():
                         with gr.Column():
                             tab_chat_document_single_image_processing_radio = gr.Radio(
-                                label="画像処理方式",
-                                choices=["1枚ずつ処理", "全画像まとめて処理", "ファイル単位で処理",
-                                         "ファイル単位で処理+最初・最後", "ファイル単位で処理+最初・最後・前後画像"],
+                                label=t("image_proc_label", DEFAULT_LANGUAGE),
+                                choices=get_image_processing_choices(DEFAULT_LANGUAGE),
                                 value="1枚ずつ処理",
                                 visible=False,
-                                info="Default value: 1枚ずつ処理。1枚ずつ処理: 各画像を個別に分析。全画像まとめて処理: 全ての画像を一度に送信。ファイル単位で処理: 同一ファイルの画像をまとめて処理。ファイル単位で処理+最初・最後: 各ファイルの最初と最後の画像を含めて処理。ファイル単位で処理+最初・最後・前後画像: 各ファイルの最初と最後の画像及び検索された画像の前後を含めて処理。（画像が10枚を超えるか、合計サイズが大きい場合、エラーが発生するため、「画像 Limit-K」を調整するか、「画像処理方式」を変更してください。）"
+                                info=t("image_proc_info", DEFAULT_LANGUAGE)
                             )
-                    with gr.Accordion(label="Vision 回答 Prompt 設定", open=False,
+                    with gr.Accordion(label=t("image_prompt_accordion", DEFAULT_LANGUAGE), open=False,
                                       visible=False) as tab_chat_document_image_prompt_accordion:
                         with gr.Row():
                             with gr.Column():
                                 tab_chat_document_image_prompt_text = gr.Textbox(
-                                    label="VisionPromptテンプレート",
+                                    label=t("image_prompt_label", DEFAULT_LANGUAGE),
                                     lines=15,
                                     max_lines=25,
                                     interactive=True,
                                     show_copy_button=True,
                                     value=get_image_qa_prompt("{{query_text}}"),
-                                    info="Vision処理で使用されるPromptテンプレートです。{{query_text}}は実行時に置換されます。"
+                                    info=t("image_prompt_info", DEFAULT_LANGUAGE)
                                 )
                         with gr.Row():
                             with gr.Column(scale=1):
                                 tab_chat_document_image_prompt_reset_button = gr.Button(
-                                    value="デフォルトに戻す",
+                                    value=t("reset_to_default", DEFAULT_LANGUAGE),
                                     variant="secondary"
                                 )
                             with gr.Column(scale=1):
                                 gr.Markdown("&nbsp;")
-                                # tab_chat_document_image_prompt_save_button = gr.Button(
-                                #     value="保存",
-                                #     variant="primary",
-                                #     visible=False,
-                                # )
                     with gr.Row():
                         with gr.Column():
                             tab_chat_document_document_metadata_text = gr.Textbox(
-                                label="メタデータ",
+                                label=t("metadata_label", DEFAULT_LANGUAGE),
                                 lines=1,
                                 max_lines=1,
                                 autoscroll=True,
                                 show_copy_button=False,
                                 interactive=True,
-                                info="key1=value1,key2=value2,... の形式で入力する。",
+                                info=t("metadata_info", DEFAULT_LANGUAGE),
                                 placeholder="key1=value1,key2=value2,..."
                             )
                 with gr.Row(visible=False):
@@ -1964,7 +1970,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                 with gr.Row():
                     with gr.Column(scale=1):
                         tab_chat_document_llm_evaluation_checkbox = gr.Checkbox(
-                            label="LLM 評価",
+                            label=t("llm_eval", DEFAULT_LANGUAGE),
                             show_label=True,
                             interactive=True,
                             value=False,
@@ -1973,79 +1979,65 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                         gr.Markdown("&nbsp;")
                 with gr.Row(visible=False) as tab_chat_document_system_message_row:
                     tab_chat_document_system_message_text = gr.Textbox(
-                        label="システム・メッセージ*",
+                        label=t("system_message_required", DEFAULT_LANGUAGE),
                         lines=15,
                         max_lines=20,
                         interactive=True,
                         value=get_llm_evaluation_system_message())
                 with gr.Row(visible=False) as tab_chat_document_standard_answer_row:
                     tab_chat_document_standard_answer_text = gr.Textbox(
-                        label="標準回答*",
+                        label=t("standard_answer_required", DEFAULT_LANGUAGE),
                         lines=2,
                         interactive=True
                     )
-                with gr.Accordion("ドキュメント*", open=True):
+                with gr.Accordion(t("documents_required", DEFAULT_LANGUAGE), open=True) as tab_chat_document_docs_accordion:
                     with gr.Row():
                         with gr.Column():
-                            tab_chat_document_doc_id_all_checkbox = gr.Checkbox(label="全部", value=True)
+                            tab_chat_document_doc_id_all_checkbox = gr.Checkbox(label=t("all", DEFAULT_LANGUAGE), value=True)
                     with gr.Row():
                         with gr.Column():
-                            # doc_id_text = gr.Textbox(label="Doc ID*", lines=1)
                             tab_chat_document_doc_id_checkbox_group = gr.CheckboxGroup(
                                 choices=[],
-                                label="ドキュメント*",
+                                label=t("documents_required", DEFAULT_LANGUAGE),
                                 show_label=False,
                                 interactive=False,
                             )
                 with gr.Row() as tab_chat_document_searched_query_row:
                     with gr.Column():
-                        tab_chat_document_query_text = gr.Textbox(label="クエリ*", lines=2)
-                # with gr.Accordion("Sub-Query/RAG-Fusion/HyDE/Step-Back-Prompting/Customized-Multi-Step-Query", open=True):
-                with gr.Accordion("クエリの拡張", open=False):
+                        tab_chat_document_query_text = gr.Textbox(label=t("query_required", DEFAULT_LANGUAGE), lines=2)
+                with gr.Accordion(t("query_expansion_accordion", DEFAULT_LANGUAGE), open=False) as tab_chat_document_query_expansion_accordion:
                     with gr.Row():
-                        # generate_query_radio = gr.Radio(
-                        #     ["None", "Sub-Query", "RAG-Fusion", "HyDE", "Step-Back-Prompting",
-                        #      "Customized-Multi-Step-Query"],
                         tab_chat_document_generate_query_radio = gr.Radio(
-                            [
-                                ("None", "None"),
-                                ("サブクエリ", "Sub-Query"),
-                                ("類似クエリ", "RAG-Fusion"),
-                                ("仮回答", "HyDE"),
-                                ("抽象化クエリ", "Step-Back-Prompting")
-                            ],
-                            label="LLMによって生成？",
+                            get_generate_query_choices(DEFAULT_LANGUAGE),
+                            label=t("generate_query_label", DEFAULT_LANGUAGE),
                             value="None",
                             interactive=True
                         )
                     with gr.Row():
                         tab_chat_document_sub_query1_text = gr.Textbox(
-                            # label="(Sub-Query)サブクエリ1/(RAG-Fusion)類似クエリ1/(HyDE)仮回答1/(Step-Back-Prompting)抽象化クエリ1/(Customized-Multi-Step-Query)マルチステップクエリ1",
-                            label="生成されたクエリ1",
+                            label=t("generated_query_1", DEFAULT_LANGUAGE),
                             lines=1,
                             interactive=True,
                             info=""
                         )
                     with gr.Row():
                         tab_chat_document_sub_query2_text = gr.Textbox(
-                            # label="(Sub-Query)サブクエリ2/(RAG-Fusion)類似クエリ2/(HyDE)仮回答2/(Step-Back-Prompting)抽象化クエリ2/(Customized-Multi-Step-Query)マルチステップクエリ2",
-                            label="生成されたクエリ2",
+                            label=t("generated_query_2", DEFAULT_LANGUAGE),
                             lines=1,
                             interactive=True
                         )
                     with gr.Row():
                         tab_chat_document_sub_query3_text = gr.Textbox(
-                            # label="(Sub-Query)サブクエリ3/(RAG-Fusion)類似クエリ3/(HyDE)仮回答3/(Step-Back-Prompting)抽象化クエリ3/(Customized-Multi-Step-Query)マルチステップクエリ3",
-                            label="生成されたクエリ3",
+                            label=t("generated_query_3", DEFAULT_LANGUAGE),
                             lines=1,
                             interactive=True
                         )
                 with gr.Row() as tab_chat_document_chat_document_row:
                     with gr.Column():
-                        tab_chat_document_chat_document_button = gr.Button(value="送信", variant="primary")
-                with gr.Accordion(label="使用されたSQL", open=False) as tab_chat_document_sql_accordion:
+                        tab_chat_document_chat_document_button = gr.Button(value=t("send", DEFAULT_LANGUAGE), variant="primary")
+                with gr.Accordion(label=t("used_sql", DEFAULT_LANGUAGE), open=False) as tab_chat_document_sql_accordion:
                     tab_chat_document_output_sql_text = gr.Textbox(
-                        label="使用されたSQL",
+                        label=t("used_sql", DEFAULT_LANGUAGE),
                         show_label=False,
                         lines=25,
                         max_lines=25,
@@ -2060,7 +2052,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                         )
                     with gr.Column(scale=2):
                         tab_chat_document_download_output_button = gr.DownloadButton(
-                            label="ダウンロード",
+                            label=t("download", DEFAULT_LANGUAGE),
                             visible=False,
                             variant="secondary",
                             size="sm"
@@ -2078,7 +2070,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                             interactive=False,
                         )
                 with gr.Accordion(
-                        label="OCI XAI Grok-4.3 メッセージ",
+                        label=t("grok_messages", DEFAULT_LANGUAGE),
                         visible=False,
                         open=True
                 ) as tab_chat_document_llm_oci_xai_grok_4_accordion:
@@ -2089,7 +2081,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                         max_height=300
                     )
                     with gr.Accordion(
-                            label="Vision 回答",
+                            label=t("vision_answer", DEFAULT_LANGUAGE),
                             visible=False,
                             open=True
                     ) as tab_chat_document_llm_oci_xai_grok_4_image_accordion:
@@ -2100,7 +2092,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                             max_height=600
                         )
                     with gr.Accordion(
-                            label="Human 評価",
+                            label=t("human_eval", DEFAULT_LANGUAGE),
                             visible=True,
                             open=True
                     ) as tab_chat_document_llm_oci_xai_grok_4_human_evaluation_accordion:
@@ -2124,15 +2116,15 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                                     lines=2,
                                     interactive=True,
                                     autoscroll=True,
-                                    placeholder="具体的な意見や感想を自由に書いてください。",
+                                    placeholder=t("human_eval_placeholder", DEFAULT_LANGUAGE),
                                 )
                             with gr.Column(scale=1):
                                 tab_chat_document_oci_xai_grok_4_answer_human_eval_feedback_send_button = gr.Button(
-                                    value="送信",
+                                    value=t("send", DEFAULT_LANGUAGE),
                                     variant="primary",
                                 )
                     with gr.Accordion(
-                            label="LLM 評価結果",
+                            label=t("llm_eval_result", DEFAULT_LANGUAGE),
                             visible=False,
                             open=True
                     ) as tab_chat_document_llm_oci_xai_grok_4_evaluation_accordion:
@@ -2143,7 +2135,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                             max_height=300
                         )
                 with gr.Accordion(
-                        label="OCI Command-A メッセージ",
+                        label=t("command_a_messages", DEFAULT_LANGUAGE),
                         visible=False,
                         open=True
                 ) as tab_chat_document_llm_oci_cohere_command_a_accordion:
@@ -2154,7 +2146,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                         max_height=300
                     )
                     with gr.Accordion(
-                            label="Human 評価",
+                            label=t("human_eval", DEFAULT_LANGUAGE),
                             visible=True,
                             open=True
                     ) as tab_chat_document_llm_oci_cohere_command_a_human_evaluation_accordion:
@@ -2178,15 +2170,15 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                                     lines=2,
                                     interactive=True,
                                     autoscroll=True,
-                                    placeholder="具体的な意見や感想を自由に書いてください。",
+                                    placeholder=t("human_eval_placeholder", DEFAULT_LANGUAGE),
                                 )
                             with gr.Column(scale=1):
                                 tab_chat_document_oci_cohere_command_a_answer_human_eval_feedback_send_button = gr.Button(
-                                    value="送信",
+                                    value=t("send", DEFAULT_LANGUAGE),
                                     variant="primary",
                                 )
                     with gr.Accordion(
-                            label="LLM 評価結果",
+                            label=t("llm_eval_result", DEFAULT_LANGUAGE),
                             visible=False,
                             open=True
                     ) as tab_chat_document_llm_oci_cohere_command_a_evaluation_accordion:
@@ -2197,7 +2189,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                             max_height=300
                         )
                 with gr.Accordion(
-                        label="OCI Llama 4 Scout 17b メッセージ",
+                        label=t("llama_scout_messages", DEFAULT_LANGUAGE),
                         visible=False,
                         open=True
                 ) as tab_chat_document_llm_oci_meta_llama_4_scout_accordion:
@@ -2208,7 +2200,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                         max_height=300
                     )
                     with gr.Accordion(
-                            label="Vision 回答",
+                            label=t("vision_answer", DEFAULT_LANGUAGE),
                             visible=False,
                             open=True
                     ) as tab_chat_document_llm_oci_meta_llama_4_scout_image_accordion:
@@ -2219,7 +2211,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                             max_height=600
                         )
                     with gr.Accordion(
-                            label="Human 評価",
+                            label=t("human_eval", DEFAULT_LANGUAGE),
                             visible=True,
                             open=True
                     ) as tab_chat_document_llm_oci_meta_llama_4_scout_human_evaluation_accordion:
@@ -2243,15 +2235,15 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                                     lines=2,
                                     interactive=True,
                                     autoscroll=True,
-                                    placeholder="具体的な意見や感想を自由に書いてください。",
+                                    placeholder=t("human_eval_placeholder", DEFAULT_LANGUAGE),
                                 )
                             with gr.Column(scale=1):
                                 tab_chat_document_oci_meta_llama_4_scout_answer_human_eval_feedback_send_button = gr.Button(
-                                    value="送信",
+                                    value=t("send", DEFAULT_LANGUAGE),
                                     variant="primary",
                                 )
                     with gr.Accordion(
-                            label="LLM 評価結果",
+                            label=t("llm_eval_result", DEFAULT_LANGUAGE),
                             visible=False,
                             open=True
                     ) as tab_chat_document_llm_oci_meta_llama_4_scout_evaluation_accordion:
@@ -2261,7 +2253,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                             min_height=200,
                             max_height=300
                         )
-                with gr.Accordion(label=get_openai_compatible_message_label(),
+                with gr.Accordion(label=get_openai_compatible_message_label(DEFAULT_LANGUAGE),
                                   visible=False,
                                   open=True) as tab_chat_document_llm_openai_compatible_accordion:
                     tab_chat_document_openai_compatible_answer_text = gr.Markdown(
@@ -2271,7 +2263,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                         max_height=300
                     )
                     with gr.Accordion(
-                            label="Vision 回答",
+                            label=t("vision_answer", DEFAULT_LANGUAGE),
                             visible=False,
                             open=True
                     ) as tab_chat_document_llm_openai_compatible_image_accordion:
@@ -2282,7 +2274,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                             max_height=600
                         )
                     with gr.Accordion(
-                            label="Human 評価",
+                            label=t("human_eval", DEFAULT_LANGUAGE),
                             visible=True,
                             open=True
                     ) as tab_chat_document_llm_openai_compatible_human_evaluation_accordion:
@@ -2306,15 +2298,15 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                                     lines=2,
                                     interactive=True,
                                     autoscroll=True,
-                                    placeholder="具体的な意見や感想を自由に書いてください。",
+                                    placeholder=t("human_eval_placeholder", DEFAULT_LANGUAGE),
                                 )
                             with gr.Column(scale=1):
                                 tab_chat_document_openai_compatible_answer_human_eval_feedback_send_button = gr.Button(
-                                    value="送信",
+                                    value=t("send", DEFAULT_LANGUAGE),
                                     variant="primary",
                                 )
                     with gr.Accordion(
-                            label="LLM 評価結果",
+                            label=t("llm_eval_result", DEFAULT_LANGUAGE),
                             visible=False,
                             open=True
                     ) as tab_chat_document_llm_openai_compatible_evaluation_accordion:
@@ -2324,20 +2316,20 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                             min_height=200,
                             max_height=300
                         )
-            with gr.TabItem(label="Step-5.評価レポートの取得") as tab_download_eval_result:
+            with gr.TabItem(label=t("tab_download_eval_result", DEFAULT_LANGUAGE)) as tab_download_eval_result:
                 with gr.Row():
                     tab_download_eval_result_generate_button = gr.Button(
-                        value="評価レポートの生成",
+                        value=t("generate_eval_report_btn", DEFAULT_LANGUAGE),
                         variant="primary",
                     )
 
                     tab_download_eval_result_download_button = gr.DownloadButton(
-                        label="評価レポートのダウンロード",
+                        label=t("download_eval_report_btn", DEFAULT_LANGUAGE),
                         variant="primary",
                     )
 
-    gr.Markdown(
-        value="### 本ソフトウェアは検証評価用です。日常利用のための基本機能は備えていない点につきましてご理解をよろしくお願い申し上げます。",
+    footer_disclaimer_md = gr.Markdown(
+        value=t("footer_disclaimer", DEFAULT_LANGUAGE),
         elem_classes="sub_Header")
     gr.Markdown(value="### Developed by Oracle Japan", elem_classes="sub_Header")
     tab_create_oci_clear_button.add(
@@ -2357,6 +2349,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
             tab_create_oci_cred_fingerprint_text,
             tab_create_oci_cred_private_key_file,
             tab_create_oci_cred_region_text,
+            lang_state,
         ],
         outputs=[
             tab_create_oci_cred_sql_accordion,
@@ -2383,6 +2376,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
             tab_create_openai_cred_project_text,
             tab_chat_with_llm_answer_checkbox_group,
             tab_chat_document_llm_answer_checkbox_group,
+            lang_state,
         ],
         outputs=[
             tab_create_openai_cred_base_url_text,
@@ -2402,7 +2396,8 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
         inputs=[
             tab_create_langfuse_cred_secret_key_text,
             tab_create_langfuse_cred_public_key_text,
-            tab_create_langfuse_cred_host_text
+            tab_create_langfuse_cred_host_text,
+            lang_state,
         ],
         outputs=[
             tab_create_langfuse_cred_secret_key_text,
@@ -2442,7 +2437,8 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
             tab_chat_with_llm_system_text,
             tab_chat_with_llm_query_image,
             tab_chat_with_llm_query_text,
-            tab_chat_with_llm_answer_checkbox_group
+            tab_chat_with_llm_answer_checkbox_group,
+            lang_state,
         ],
         outputs=[
             tab_chat_with_oci_xai_grok_4_answer_text,
@@ -2454,7 +2450,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
 
     tab_create_table_button.click(
         create_table,
-        inputs=[],
+        inputs=[lang_state],
         outputs=[
             tab_create_table_sql_accordion,
             tab_create_table_sql_text
@@ -2463,7 +2459,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
 
     tab_convert_document_convert_pdf_to_markdown_button.click(
         fn=convert_pdf_to_markdown,
-        inputs=[tab_convert_document_convert_pdf_to_markdown_file_text],
+        inputs=[tab_convert_document_convert_pdf_to_markdown_file_text, lang_state],
         outputs=[
             tab_convert_document_convert_pdf_to_markdown_file_text,
             tab_load_document_file_text
@@ -2478,6 +2474,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
             tab_convert_document_excel_include_hidden,
             tab_convert_document_excel_mode,
             tab_convert_document_excel_max_block_chars,
+            lang_state,
         ],
         outputs=[
             tab_convert_document_convert_excel_to_text_file_text,
@@ -2490,6 +2487,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
         inputs=[
             tab_convert_document_convert_word_to_text_file_text,
             tab_convert_document_word_max_block_chars,
+            lang_state,
         ],
         outputs=[
             tab_convert_document_convert_word_to_text_file_text,
@@ -2508,6 +2506,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
             tab_convert_document_convert_xml_main_tag_text,
             tab_convert_document_convert_xml_suffix_tag_text,
             tab_convert_document_convert_xml_merge_checkbox,
+            lang_state,
         ],
         outputs=[
             tab_convert_document_convert_xml_to_text_file_text,
@@ -2526,6 +2525,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
         convert_json_to_text_document,
         inputs=[
             tab_convert_document_convert_json_to_text_file_text,
+            lang_state,
         ],
         outputs=[
             tab_convert_document_convert_json_to_text_file_text,
@@ -2539,6 +2539,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
             tab_load_document_file_text,
             tab_load_document_server_directory_text,
             tab_load_document_metadata_text,
+            lang_state,
         ],
         outputs=[
             tab_load_document_output_sql_text,
@@ -2582,7 +2583,8 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
             tab_split_document_chunks_split_by_custom_text,
             tab_split_document_chunks_language_radio,
             tab_split_document_chunks_normalize_radio,
-            tab_split_document_chunks_normalize_options_checkbox_group
+            tab_split_document_chunks_normalize_options_checkbox_group,
+            lang_state,
         ],
         outputs=[
             tab_split_document_output_sql_text,
@@ -2616,6 +2618,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
             tab_split_document_chunks_result_dataframe,
             tab_split_document_chunks_result_detail_chunk_id,
             tab_split_document_chunks_result_detail_chunk_data,
+            lang_state,
         ],
         outputs=[
             tab_split_document_chunks_result_dataframe,
@@ -2635,7 +2638,8 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
             tab_split_document_chunks_split_by_custom_text,
             tab_split_document_chunks_language_radio,
             tab_split_document_chunks_normalize_radio,
-            tab_split_document_chunks_normalize_options_checkbox_group
+            tab_split_document_chunks_normalize_options_checkbox_group,
+            lang_state,
         ],
         outputs=[
             tab_split_document_output_sql_text,
@@ -2658,7 +2662,8 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
         delete_document,
         inputs=[
             tab_delete_document_server_directory_text,
-            tab_delete_document_doc_ids_checkbox_group
+            tab_delete_document_doc_ids_checkbox_group,
+            lang_state,
         ],
         outputs=[
             tab_delete_document_delete_sql,
@@ -2818,7 +2823,8 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
         generate_query,
         inputs=[
             tab_chat_document_query_text,
-            tab_chat_document_generate_query_radio
+            tab_chat_document_generate_query_radio,
+            lang_state,
         ],
         outputs=[
             tab_chat_document_sub_query1_text,
@@ -2846,7 +2852,8 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
             tab_chat_document_answer_by_one_checkbox,
             tab_chat_document_extend_first_chunk_size,
             tab_chat_document_extend_around_chunk_size,
-            tab_chat_document_use_image_checkbox
+            tab_chat_document_use_image_checkbox,
+            lang_state,
         ],
         outputs=[
             tab_chat_document_output_sql_text,
@@ -2865,6 +2872,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
             tab_chat_document_doc_id_all_checkbox,
             tab_chat_document_doc_id_checkbox_group,
             tab_chat_document_rag_prompt_text,
+            lang_state,
         ],
         outputs=[
             tab_chat_document_oci_xai_grok_4_answer_text,
@@ -2886,6 +2894,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
             tab_chat_document_oci_cohere_command_a_answer_text,
             tab_chat_document_oci_meta_llama_4_scout_answer_text,
             tab_chat_document_openai_compatible_answer_text,
+            lang_state,
         ],
         outputs=[
             tab_chat_document_oci_xai_grok_4_answer_text,
@@ -2906,6 +2915,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
             tab_chat_document_openai_compatible_image_answer_text,
             tab_chat_document_image_limit_k_slider,
             tab_chat_document_image_prompt_text,
+            lang_state,
         ],
         outputs=[
             tab_chat_document_oci_xai_grok_4_image_answer_text,
@@ -2928,6 +2938,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
             tab_chat_document_oci_cohere_command_a_answer_text,
             tab_chat_document_oci_meta_llama_4_scout_answer_text,
             tab_chat_document_openai_compatible_answer_text,
+            lang_state,
         ],
         outputs=[
             tab_chat_document_oci_xai_grok_4_evaluation_text,
@@ -2958,6 +2969,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
             tab_chat_document_oci_xai_grok_4_image_answer_text,
             tab_chat_document_oci_meta_llama_4_scout_image_answer_text,
             tab_chat_document_openai_compatible_image_answer_text,
+            lang_state,
         ],
         outputs=[
             tab_chat_document_download_output_button
@@ -3053,20 +3065,20 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
 
     tab_download_eval_result_generate_button.click(
         generate_eval_result_file,
-        inputs=[],
+        inputs=[lang_state],
         outputs=[
             tab_download_eval_result_download_button,
         ]
     )
 
     # RAGPrompt設定のイベントハンドラー
-    def save_rag_prompt(prompt_text):
+    def save_rag_prompt(prompt_text, lang=DEFAULT_LANGUAGE):
         """RAGPromptを保存する"""
         try:
             update_langgpt_rag_prompt(prompt_text)
-            return gr.Info("Promptが保存されました。")
+            return gr.Info(t("info_prompt_saved", lang))
         except Exception as e:
-            return gr.Warning(f"Promptの保存に失敗しました: {str(e)}")
+            return gr.Warning(t("warn_prompt_save_failed", lang, error=str(e)))
 
     def reset_rag_prompt():
         """RAGPromptをデフォルトに戻す"""
@@ -3076,7 +3088,7 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
 
     tab_chat_document_rag_prompt_save_button.click(
         save_rag_prompt,
-        inputs=[tab_chat_document_rag_prompt_text],
+        inputs=[tab_chat_document_rag_prompt_text, lang_state],
         outputs=[]
     )
 
@@ -3098,44 +3110,240 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
         outputs=[tab_chat_document_image_prompt_text]
     )
 
-    def _lang_help_text(target_lang):
-        if target_lang == "en":
-            return "**Language Switch:** Click **English** or **日本語** to switch the UI language without clearing your current inputs."
-        return "**言語切り替え:** **English** または **日本語** をクリックすると、入力内容を保持したままUIの言語を切り替えられます。"
-
-    def _select_language(target_lang):
+    def _build_lang_targets(target_lang, current_test_query, adb_map):
         is_en = target_lang == "en"
-        return (
-            target_lang,
-            gr.update(
-                variant="primary" if is_en else "secondary",
-                elem_classes=["lang_btn", "lang_btn_active"] if is_en else ["lang_btn"],
-            ),
-            gr.update(
-                variant="primary" if not is_en else "secondary",
-                elem_classes=["lang_btn", "lang_btn_active"] if not is_en else ["lang_btn"],
-            ),
-            gr.update(value=_lang_help_text(target_lang)),
+        openai_msg_label = get_openai_compatible_message_label(target_lang)
+        default_en_q = t("oci_test_text_default", "en")
+        default_ja_q = t("oci_test_text_default", "ja")
+        if (current_test_query or "").strip() in ("", default_en_q, default_ja_q):
+            test_query_update = gr.update(
+                label=t("oci_test_text_label", target_lang),
+                value=t("oci_test_text_default", target_lang),
+            )
+        else:
+            test_query_update = gr.update(label=t("oci_test_text_label", target_lang))
+
+        adb_map_val = adb_map if isinstance(adb_map, dict) else {}
+        adb_df_label = (
+            t("adb_df_label_count", target_lang, count=len(adb_map_val))
+            if adb_map_val
+            else t("adb_df_label_zero", target_lang)
         )
 
-    def _toggle_lang_help(is_open, current_lang):
-        next_open = not bool(is_open)
-        return next_open, gr.update(value=_lang_help_text(current_lang), visible=next_open)
+        pairs = [
+            (lang_state, target_lang),
+            (
+                lang_en_btn,
+                gr.update(
+                    variant="primary" if is_en else "secondary",
+                    elem_classes=["lang_btn", "lang_btn_active"] if is_en else ["lang_btn"],
+                ),
+            ),
+            (
+                lang_ja_btn,
+                gr.update(
+                    variant="primary" if not is_en else "secondary",
+                    elem_classes=["lang_btn", "lang_btn_active"] if not is_en else ["lang_btn"],
+                ),
+            ),
+            (app_title_md, gr.update(value=t("app_title", target_lang))),
+            (app_subtitle_md, gr.update(value=t("app_subtitle", target_lang))),
+            (footer_disclaimer_md, gr.update(value=t("footer_disclaimer", target_lang))),
+            # Tabs
+            (tab_setting, gr.update(label=t("tab_setting", target_lang))),
+            (tab_create_oci_cred, gr.update(label=t("tab_create_oci_cred", target_lang))),
+            (tab_adb, gr.update(label=t("tab_adb", target_lang))),
+            (tab_create_table, gr.update(label=t("tab_create_table", target_lang))),
+            (tab_create_openai_cred, gr.update(label=t("tab_create_openai_cred", target_lang))),
+            (tab_create_langfuse_cred, gr.update(label=t("tab_create_langfuse_cred", target_lang))),
+            (tab_llm_evaluation, gr.update(label=t("tab_llm_evaluation", target_lang))),
+            (tab_chat_with_llm, gr.update(label=t("tab_chat_with_llm", target_lang))),
+            (tab_rag_evaluation, gr.update(label=t("tab_rag_evaluation", target_lang))),
+            (tab_convert_document, gr.update(label=t("tab_convert_document", target_lang))),
+            (tab_load_document, gr.update(label=t("tab_load_document", target_lang))),
+            (tab_split_document, gr.update(label=t("tab_split_document", target_lang))),
+            (tab_delete_document, gr.update(label=t("tab_delete_document", target_lang))),
+            (tab_chat_document, gr.update(label=t("tab_chat_document", target_lang))),
+            (tab_download_eval_result, gr.update(label=t("tab_download_eval_result", target_lang))),
+            # Environment Settings
+            (tab_create_oci_cred_sql_accordion, gr.update(label=t("used_sql", target_lang))),
+            (tab_create_oci_clear_button, gr.update(value=t("clear", target_lang))),
+            (tab_create_oci_cred_button, gr.update(value=t("configure_reconfigure", target_lang))),
+            (tab_create_oci_cred_test_accordion, gr.update(label=t("oci_test_accordion", target_lang))),
+            (tab_create_oci_cred_test_query_text, test_query_update),
+            (tab_create_oci_cred_test_vector_text, gr.update(label=t("oci_test_vector_label", target_lang))),
+            (tab_create_oci_cred_test_button, gr.update(value=t("test", target_lang))),
+            (adb_components["fetch_btn"], gr.update(value=t("adb_fetch_btn", target_lang))),
+            (adb_components["adb_list_df"], gr.update(value=_mp_to_df(adb_map_val, target_lang), label=adb_df_label)),
+            (adb_components["start_btn"], gr.update(value=t("adb_start_btn", target_lang))),
+            (adb_components["stop_btn"], gr.update(value=t("adb_stop_btn", target_lang))),
+            (tab_create_table_sql_accordion, gr.update(label=t("used_sql", target_lang))),
+            (tab_create_table_button, gr.update(value=t("create_recreate", target_lang))),
+            (tab_create_openai_cred_project_text, gr.update(label=t("project_optional", target_lang))),
+            (tab_create_openai_cred_button, gr.update(value=t("configure_reconfigure", target_lang))),
+            (tab_create_langfuse_cred_button, gr.update(value=t("configure_reconfigure", target_lang))),
+            # LLM Evaluation -> Chat with LLM
+            (tab_chat_with_llm_answer_checkbox_group, gr.update(label=t("llm_models_required", target_lang))),
+            (tab_chat_with_llm_oci_xai_grok_4_accordion, gr.update(label=t("grok_messages", target_lang))),
+            (tab_chat_with_llm_oci_cohere_command_a_accordion, gr.update(label=t("command_a_messages", target_lang))),
+            (tab_chat_with_llm_oci_meta_llama_4_scout_accordion, gr.update(label=t("llama_scout_messages", target_lang))),
+            (tab_chat_with_llm_openai_compatible_accordion, gr.update(label=openai_msg_label)),
+            (tab_chat_with_llm_system_accordion, gr.update(label=t("system_message", target_lang))),
+            (tab_chat_with_llm_system_text, gr.update(label=t("system_message_required", target_lang))),
+            (tab_chat_with_llm_image_accordion, gr.update(label=t("chat_image_accordion", target_lang))),
+            (tab_chat_with_llm_query_text, gr.update(label=t("user_message_required", target_lang))),
+            (tab_chat_with_llm_clear_button, gr.update(value=t("clear", target_lang))),
+            (tab_chat_with_llm_chat_button, gr.update(value=t("send", target_lang))),
+            # Step-0 Preprocessing
+            (tab_convert_document_convert_pdf_to_markdown_file_text, gr.update(label=t("source_file_required", target_lang))),
+            (tab_convert_document_convert_pdf_to_markdown_button, gr.update(value=t("convert_pdf_to_md_btn", target_lang))),
+            (tab_convert_document_convert_excel_to_text_file_text, gr.update(label=t("source_file_required", target_lang))),
+            (tab_convert_excel_settings_accordion, gr.update(label=t("structured_settings", target_lang))),
+            (tab_convert_document_excel_mode, gr.update(label=t("conversion_mode", target_lang), choices=get_excel_mode_choices(target_lang))),
+            (tab_convert_document_excel_excluded_sheets, gr.update(label=t("excluded_sheets", target_lang), info=t("excluded_sheets_info", target_lang))),
+            (tab_convert_document_excel_include_hidden, gr.update(label=t("include_hidden_sheets", target_lang))),
+            (tab_convert_document_excel_max_block_chars, gr.update(label=t("max_block_chars", target_lang))),
+            (tab_convert_excel_to_text_button, gr.update(value=t("convert_excel_to_text_btn", target_lang))),
+            (tab_convert_document_convert_word_to_text_file_text, gr.update(label=t("source_file_required", target_lang))),
+            (tab_convert_document_word_max_block_chars, gr.update(label=t("max_block_chars", target_lang))),
+            (tab_convert_word_to_text_button, gr.update(value=t("convert_word_to_text_btn", target_lang))),
+            (tab_convert_document_convert_xml_to_text_file_text, gr.update(label=t("source_file_utf8_required", target_lang))),
+            (tab_convert_xml_tag_settings_accordion, gr.update(label=t("tag_settings", target_lang))),
+            (tab_convert_document_convert_xml_prefix_tag_text, gr.update(label=t("prefix_tag_label", target_lang), info=t("prefix_tag_info", target_lang))),
+            (tab_convert_document_convert_xml_main_tag_text, gr.update(label=t("main_tag_label", target_lang), info=t("main_tag_info", target_lang))),
+            (tab_convert_document_convert_xml_merge_checkbox, gr.update(label=t("merge_label", target_lang), info=t("merge_info", target_lang))),
+            (tab_convert_document_convert_xml_global_tag_text, gr.update(label=t("global_tag_label", target_lang), info=t("global_tag_info", target_lang))),
+            (tab_convert_document_convert_xml_fixed_tag_text, gr.update(label=t("fixed_tag_label", target_lang), info=t("fixed_tag_info", target_lang))),
+            (tab_convert_document_convert_xml_replace_tag_text, gr.update(label=t("replace_tag_label", target_lang), info=t("replace_tag_info", target_lang))),
+            (tab_convert_document_convert_xml_suffix_tag_text, gr.update(label=t("suffix_tag_label", target_lang), info=t("suffix_tag_info", target_lang))),
+            (tab_convert_xml_to_text_button, gr.update(value=t("convert_xml_to_text_btn", target_lang))),
+            (tab_convert_document_convert_json_to_text_file_text, gr.update(label=t("source_file_utf8_required", target_lang))),
+            (tab_convert_json_to_text_button, gr.update(value=t("convert_json_to_text_btn", target_lang))),
+            # Step-1 Load
+            (tab_load_document_sql_accordion, gr.update(label=t("used_sql", target_lang))),
+            (tab_load_document_output_sql_text, gr.update(label=t("used_sql", target_lang))),
+            (tab_load_document_page_count_text, gr.update(label=t("page_count", target_lang))),
+            (tab_load_document_page_content_text, gr.update(label=t("content_preview", target_lang))),
+            (tab_load_document_file_text, gr.update(label=t("load_file_required", target_lang))),
+            (tab_load_document_server_directory_text, gr.update(label=t("server_directory_required", target_lang))),
+            (tab_load_document_metadata_text, gr.update(label=t("metadata_optional", target_lang), info=t("metadata_optional_info", target_lang))),
+            (tab_load_document_load_button, gr.update(value=t("load_btn", target_lang))),
+            # Step-2 Split, Vectorize & Save
+            (tab_split_document_chunks_settings_accordion, gr.update(label=t("chunks_settings_accordion", target_lang))),
+            (tab_split_document_chunks_language_radio, gr.update(info=t("chunks_language_info", target_lang))),
+            (tab_split_document_chunks_by_radio, gr.update(info=t("chunks_by_info", target_lang))),
+            (tab_split_document_chunks_split_by_radio, gr.update(info=t("chunks_split_by_info", target_lang))),
+            (tab_split_document_chunks_split_by_custom_text, gr.update(label=t("chunks_custom_label", target_lang), info=t("chunks_custom_info", target_lang))),
+            (tab_split_document_chunks_normalize_radio, gr.update(info=t("chunks_normalize_info", target_lang))),
+            (tab_split_document_chunks_normalize_options_checkbox_group, gr.update(label=t("chunks_normalize_options_label", target_lang), info=t("chunks_normalize_options_info", target_lang))),
+            (tab_split_document_doc_id_radio, gr.update(label=t("documents_required", target_lang))),
+            (tab_split_document_split_button, gr.update(value=t("split_btn", target_lang))),
+            (tab_split_document_embed_save_button, gr.update(value=t("embed_save_btn", target_lang))),
+            (tab_split_document_sql_accordion, gr.update(label=t("used_sql", target_lang))),
+            (tab_split_document_output_sql_text, gr.update(label=t("used_sql", target_lang))),
+            (tab_split_document_chunks_count, gr.update(label=t("chunks_count", target_lang))),
+            (tab_split_document_chunks_result_dataframe, gr.update(label=t("chunks_result", target_lang))),
+            (tab_split_document_chunks_result_detail, gr.update(label=t("chunks_detail", target_lang))),
+            (tab_split_document_chunks_result_detail_update_button, gr.update(value=t("update", target_lang))),
+            # Step-3 Delete
+            (tab_delete_document_sql_accordion, gr.update(label=t("used_sql", target_lang))),
+            (tab_delete_document_delete_sql, gr.update(label=t("generated_sql", target_lang))),
+            (tab_delete_document_server_directory_text, gr.update(label=t("server_directory_required", target_lang))),
+            (tab_delete_document_doc_ids_checkbox_group, gr.update(label=t("documents_required", target_lang))),
+            (tab_delete_document_delete_button, gr.update(value=t("delete", target_lang))),
+            # Step-4 Chat with Documents
+            (tab_chat_document_llm_answer_checkbox_group, gr.update(label=t("llm_models", target_lang))),
+            (tab_chat_document_question_embedding_model_checkbox_group, gr.update(label=t("embedding_model_required", target_lang))),
+            (tab_chat_document_top_k_slider, gr.update(label=t("top_k_label", target_lang), info=t("top_k_info", target_lang))),
+            (tab_chat_document_threshold_value_slider, gr.update(label=t("threshold_label", target_lang), info=t("threshold_info", target_lang))),
+            (tab_chat_document_reranker_model_radio, gr.update(label=t("rerank_model_required", target_lang))),
+            (tab_chat_document_reranker_top_k_slider, gr.update(label=t("rerank_top_k_label", target_lang), info=t("rerank_top_k_info", target_lang))),
+            (tab_chat_document_reranker_threshold_slider, gr.update(label=t("rerank_threshold_label", target_lang), info=t("rerank_threshold_info", target_lang))),
+            (tab_chat_document_advanced_settings_accordion, gr.update(label=t("advanced_settings", target_lang))),
+            (tab_chat_document_answer_by_one_checkbox, gr.update(label=t("answer_by_one_label", target_lang), info=t("answer_by_one_info", target_lang))),
+            (tab_chat_document_partition_by_k_slider, gr.update(info=t("partition_by_k_info", target_lang))),
+            (tab_chat_document_extend_first_chunk_size, gr.update(info=t("extend_first_k_info", target_lang))),
+            (tab_chat_document_extend_around_chunk_size, gr.update(info=t("extend_around_k_info", target_lang))),
+            (tab_chat_document_text_search_checkbox, gr.update(label=t("text_search_label", target_lang), info=t("text_search_info", target_lang))),
+            (tab_chat_document_text_search_k_slider, gr.update(label=t("text_search_k_label", target_lang), info=t("text_search_k_info", target_lang))),
+            (tab_chat_document_rag_prompt_accordion, gr.update(label=t("rag_prompt_accordion", target_lang))),
+            (tab_chat_document_rag_prompt_text, gr.update(label=t("rag_prompt_label", target_lang), info=t("rag_prompt_info", target_lang))),
+            (tab_chat_document_rag_prompt_reset_button, gr.update(value=t("reset_to_default", target_lang))),
+            (tab_chat_document_rag_prompt_save_button, gr.update(value=t("save", target_lang))),
+            (tab_chat_document_include_citation_checkbox, gr.update(label=t("include_citation_label", target_lang), info=t("include_citation_info", target_lang))),
+            (tab_chat_document_include_current_time_checkbox, gr.update(label=t("include_current_time_label", target_lang), info=t("include_current_time_info", target_lang))),
+            (tab_chat_document_use_image_checkbox, gr.update(label=t("use_image_label", target_lang), info=t("use_image_info", target_lang))),
+            (tab_chat_document_image_limit_k_slider, gr.update(label=t("image_limit_k_label", target_lang), info=t("image_limit_k_info", target_lang))),
+            (tab_chat_document_single_image_processing_radio, gr.update(label=t("image_proc_label", target_lang), choices=get_image_processing_choices(target_lang), info=t("image_proc_info", target_lang))),
+            (tab_chat_document_image_prompt_accordion, gr.update(label=t("image_prompt_accordion", target_lang))),
+            (tab_chat_document_image_prompt_text, gr.update(label=t("image_prompt_label", target_lang), info=t("image_prompt_info", target_lang))),
+            (tab_chat_document_image_prompt_reset_button, gr.update(value=t("reset_to_default", target_lang))),
+            (tab_chat_document_document_metadata_text, gr.update(label=t("metadata_label", target_lang), info=t("metadata_info", target_lang))),
+            (tab_chat_document_llm_evaluation_checkbox, gr.update(label=t("llm_eval", target_lang))),
+            (tab_chat_document_system_message_text, gr.update(label=t("system_message_required", target_lang))),
+            (tab_chat_document_standard_answer_text, gr.update(label=t("standard_answer_required", target_lang))),
+            (tab_chat_document_docs_accordion, gr.update(label=t("documents_required", target_lang))),
+            (tab_chat_document_doc_id_all_checkbox, gr.update(label=t("all", target_lang))),
+            (tab_chat_document_doc_id_checkbox_group, gr.update(label=t("documents_required", target_lang))),
+            (tab_chat_document_query_text, gr.update(label=t("query_required", target_lang))),
+            (tab_chat_document_query_expansion_accordion, gr.update(label=t("query_expansion_accordion", target_lang))),
+            (tab_chat_document_generate_query_radio, gr.update(label=t("generate_query_label", target_lang), choices=get_generate_query_choices(target_lang))),
+            (tab_chat_document_sub_query1_text, gr.update(label=t("generated_query_1", target_lang))),
+            (tab_chat_document_sub_query2_text, gr.update(label=t("generated_query_2", target_lang))),
+            (tab_chat_document_sub_query3_text, gr.update(label=t("generated_query_3", target_lang))),
+            (tab_chat_document_chat_document_button, gr.update(value=t("send", target_lang))),
+            (tab_chat_document_sql_accordion, gr.update(label=t("used_sql", target_lang))),
+            (tab_chat_document_output_sql_text, gr.update(label=t("used_sql", target_lang))),
+            (tab_chat_document_download_output_button, gr.update(label=t("download", target_lang))),
+            # Grok result accordions
+            (tab_chat_document_llm_oci_xai_grok_4_accordion, gr.update(label=t("grok_messages", target_lang))),
+            (tab_chat_document_llm_oci_xai_grok_4_image_accordion, gr.update(label=t("vision_answer", target_lang))),
+            (tab_chat_document_llm_oci_xai_grok_4_human_evaluation_accordion, gr.update(label=t("human_eval", target_lang))),
+            (tab_chat_document_oci_xai_grok_4_answer_human_eval_feedback_text, gr.update(placeholder=t("human_eval_placeholder", target_lang))),
+            (tab_chat_document_oci_xai_grok_4_answer_human_eval_feedback_send_button, gr.update(value=t("send", target_lang))),
+            (tab_chat_document_llm_oci_xai_grok_4_evaluation_accordion, gr.update(label=t("llm_eval_result", target_lang))),
+            # Command-A result accordions
+            (tab_chat_document_llm_oci_cohere_command_a_accordion, gr.update(label=t("command_a_messages", target_lang))),
+            (tab_chat_document_llm_oci_cohere_command_a_human_evaluation_accordion, gr.update(label=t("human_eval", target_lang))),
+            (tab_chat_document_oci_cohere_command_a_answer_human_eval_feedback_text, gr.update(placeholder=t("human_eval_placeholder", target_lang))),
+            (tab_chat_document_oci_cohere_command_a_answer_human_eval_feedback_send_button, gr.update(value=t("send", target_lang))),
+            (tab_chat_document_llm_oci_cohere_command_a_evaluation_accordion, gr.update(label=t("llm_eval_result", target_lang))),
+            # Llama Scout result accordions
+            (tab_chat_document_llm_oci_meta_llama_4_scout_accordion, gr.update(label=t("llama_scout_messages", target_lang))),
+            (tab_chat_document_llm_oci_meta_llama_4_scout_image_accordion, gr.update(label=t("vision_answer", target_lang))),
+            (tab_chat_document_llm_oci_meta_llama_4_scout_human_evaluation_accordion, gr.update(label=t("human_eval", target_lang))),
+            (tab_chat_document_oci_meta_llama_4_scout_answer_human_eval_feedback_text, gr.update(placeholder=t("human_eval_placeholder", target_lang))),
+            (tab_chat_document_oci_meta_llama_4_scout_answer_human_eval_feedback_send_button, gr.update(value=t("send", target_lang))),
+            (tab_chat_document_llm_oci_meta_llama_4_scout_evaluation_accordion, gr.update(label=t("llm_eval_result", target_lang))),
+            # OpenAI-Compatible result accordions
+            (tab_chat_document_llm_openai_compatible_accordion, gr.update(label=openai_msg_label)),
+            (tab_chat_document_llm_openai_compatible_image_accordion, gr.update(label=t("vision_answer", target_lang))),
+            (tab_chat_document_llm_openai_compatible_human_evaluation_accordion, gr.update(label=t("human_eval", target_lang))),
+            (tab_chat_document_openai_compatible_answer_human_eval_feedback_text, gr.update(placeholder=t("human_eval_placeholder", target_lang))),
+            (tab_chat_document_openai_compatible_answer_human_eval_feedback_send_button, gr.update(value=t("send", target_lang))),
+            (tab_chat_document_llm_openai_compatible_evaluation_accordion, gr.update(label=t("llm_eval_result", target_lang))),
+            # Step-5 Download Evaluation Report
+            (tab_download_eval_result_generate_button, gr.update(value=t("generate_eval_report_btn", target_lang))),
+            (tab_download_eval_result_download_button, gr.update(label=t("download_eval_report_btn", target_lang))),
+        ]
+        return pairs
+
+    lang_outputs = [comp for comp, _ in _build_lang_targets(DEFAULT_LANGUAGE, "", {})]
+
+    def _select_language(target_lang, current_test_query, adb_map):
+        return tuple(upd for _, upd in _build_lang_targets(target_lang, current_test_query, adb_map))
+
+    lang_inputs = [tab_create_oci_cred_test_query_text, adb_components["adb_map_state"]]
 
     lang_en_btn.click(
-        lambda: _select_language("en"),
-        inputs=[],
-        outputs=[lang_state, lang_en_btn, lang_ja_btn, lang_help_markdown],
+        lambda q, m: _select_language("en", q, m),
+        inputs=lang_inputs,
+        outputs=lang_outputs,
     )
     lang_ja_btn.click(
-        lambda: _select_language("ja"),
-        inputs=[],
-        outputs=[lang_state, lang_en_btn, lang_ja_btn, lang_help_markdown],
-    )
-    lang_help_btn.click(
-        _toggle_lang_help,
-        inputs=[help_open_state, lang_state],
-        outputs=[help_open_state, lang_help_markdown],
+        lambda q, m: _select_language("ja", q, m),
+        inputs=lang_inputs,
+        outputs=lang_outputs,
     )
 
 app.queue()

@@ -7,6 +7,7 @@
 import gradio as gr
 
 from utils.chat_util import chat
+from utils.i18n_util import DEFAULT_LANGUAGE, t
 from utils.openai_compatible_util import OPENAI_COMPATIBLE_MODEL_KEY
 
 
@@ -77,6 +78,7 @@ async def eval_by_ragas(
         oci_cohere_command_a_response,
         oci_meta_llama_4_scout_response,
         openai_compatible_response,
+        lang: str = DEFAULT_LANGUAGE,
 ):
     """
     RAGAS評価を実行する関数
@@ -102,13 +104,13 @@ async def eval_by_ragas(
         has_error = True
     if llm_evaluation_checkbox and (not llm_answer_checkbox_group or llm_answer_checkbox_group == [""]):
         has_error = True
-        gr.Warning("LLM 評価をオンにする場合、少なくとも1つのLLM モデルを選択してください")
+        gr.Warning(t("warn_eval_select_llm", lang))
     if llm_evaluation_checkbox and not system_text:
         has_error = True
-        gr.Warning("LLM 評価をオンにする場合、LLM 評価のシステム・メッセージを入力してください")
+        gr.Warning(t("warn_eval_enter_system", lang))
     if llm_evaluation_checkbox and not standard_answer_text:
         has_error = True
-        gr.Warning("LLM 評価をオンにする場合、LLM 評価の標準回答を入力してください")
+        gr.Warning(t("warn_eval_enter_standard", lang))
 
     if has_error:
         yield empty_result
@@ -118,12 +120,12 @@ async def eval_by_ragas(
         """推論時間の行を削除するヘルパー関数"""
         if text:
             lines = text.splitlines()
-            if lines and lines[-1].startswith("推論時間"):
+            if lines and lines[-1].startswith(("推論時間", "Inference Time")):
                 lines.pop()
             return '\n'.join(lines)
         return text
 
-    standard_answer_text = standard_answer_text.strip() if standard_answer_text else "入力されていません。"
+    standard_answer_text = standard_answer_text.strip() if standard_answer_text else t("eval_not_entered", lang)
 
     print(f"{llm_evaluation_checkbox=}")
     if not llm_evaluation_checkbox:
@@ -142,13 +144,13 @@ async def eval_by_ragas(
 
     def build_eval_prompt(answer):
         return f"""
--標準回答-
+{t('eval_prompt_standard', lang)}
 {standard_answer_text}
 
--与えられた回答-
+{t('eval_prompt_given', lang)}
 {answer}
 
--出力-\n　"""
+{t('eval_prompt_output', lang)}\n　"""
 
     oci_xai_grok_4_user_text = build_eval_prompt(oci_xai_grok_4_response)
     oci_cohere_command_a_user_text = build_eval_prompt(oci_cohere_command_a_response)
@@ -173,6 +175,7 @@ async def eval_by_ragas(
             oci_cohere_command_a_checkbox,
             oci_meta_llama_4_scout_checkbox,
             openai_compatible_checkbox,
+            lang=lang,
     ):
         eval_oci_xai_grok_4_response += oci_xai_grok_4
         eval_oci_cohere_command_a_response += oci_cohere_command_a

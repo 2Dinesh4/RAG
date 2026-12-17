@@ -6,6 +6,8 @@ import os
 
 from dotenv import find_dotenv, load_dotenv
 
+from utils.i18n_util import DEFAULT_LANGUAGE, t
+
 
 OPENAI_COMPATIBLE_MODEL_KEY = "openai_compatible"
 DEFAULT_OPENAI_COMPATIBLE_MODEL = "gpt-4o"
@@ -26,8 +28,8 @@ def get_openai_compatible_label():
     return f"OpenAI-Compatible/{get_openai_compatible_model()}"
 
 
-def get_openai_compatible_message_label():
-    return f"{get_openai_compatible_label()} メッセージ"
+def get_openai_compatible_message_label(lang: str = DEFAULT_LANGUAGE):
+    return f"{get_openai_compatible_label()} {t('openai_compatible_messages_suffix', lang)}"
 
 
 def get_openai_compatible_client_kwargs():

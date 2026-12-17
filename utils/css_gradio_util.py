@@ -265,7 +265,15 @@ button.lang_btn.secondary:not(.lang_btn_active) {
     border: 1px solid var(--button-secondary-border-color) !important;
 }
 
+.header_top_row,
+.header_lang_col,
+.top_lang_bar {
+    overflow: visible !important;
+}
+
 .help_circle_btn {
+    position: relative !important;
+    overflow: visible !important;
     min-width: 32px !important;
     max-width: 32px !important;
     width: 32px !important;
@@ -275,6 +283,35 @@ button.lang_btn.secondary:not(.lang_btn_active) {
     font-weight: 700 !important;
     font-size: 0.9rem !important;
     line-height: 1 !important;
+}
+
+button.help_circle_btn::after {
+    content: "Help";
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #f8fafc;
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 9999;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.15s ease 0s, visibility 0s linear 0s;
+}
+
+button.help_circle_btn:hover::after,
+button.help_circle_btn:focus-visible::after {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.15s ease 2s, visibility 0s linear 2s;
 }
 
 .lang_help_box {

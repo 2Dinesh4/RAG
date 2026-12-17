@@ -7,6 +7,7 @@
 
 import gradio as gr
 
+from utils.i18n_util import DEFAULT_LANGUAGE, t
 from utils.llm_tasks_util import (
     oci_xai_grok_4_task,
     oci_cohere_command_a_task, oci_meta_llama_4_scout_task,
@@ -27,7 +28,8 @@ async def chat(
         oci_xai_grok_4_checkbox,
         oci_cohere_command_a_checkbox,
         oci_meta_llama_4_scout_checkbox,
-        openai_compatible_checkbox
+        openai_compatible_checkbox,
+        lang: str = DEFAULT_LANGUAGE,
 ):
     """
     複数のLLMモデルを並行実行し、ストリーミング形式で結果を返すチャット処理関数
@@ -43,14 +45,14 @@ async def chat(
     """
     # 各モデルのジェネレーターを初期化
     oci_xai_grok_4_gen = oci_xai_grok_4_task(system_text, oci_xai_grok_4_user_image, oci_xai_grok_4_user_text,
-                                             oci_xai_grok_4_checkbox) if oci_xai_grok_4_checkbox else None
+                                             oci_xai_grok_4_checkbox, lang=lang) if oci_xai_grok_4_checkbox else None
     oci_cohere_command_a_gen = oci_cohere_command_a_task(system_text, oci_cohere_command_a_user_text,
-                                                         oci_cohere_command_a_checkbox) if oci_cohere_command_a_checkbox else None
+                                                         oci_cohere_command_a_checkbox, lang=lang) if oci_cohere_command_a_checkbox else None
     oci_meta_llama_4_scout_gen = oci_meta_llama_4_scout_task(system_text, oci_meta_llama_4_scout_user_image,
                                                              oci_meta_llama_4_scout_user_text,
-                                                             oci_meta_llama_4_scout_checkbox) if oci_meta_llama_4_scout_checkbox else None
+                                                             oci_meta_llama_4_scout_checkbox, lang=lang) if oci_meta_llama_4_scout_checkbox else None
     openai_compatible_gen = openai_compatible_task(system_text, openai_compatible_user_image, openai_compatible_user_text,
-                                               openai_compatible_checkbox) if openai_compatible_checkbox else None
+                                               openai_compatible_checkbox, lang=lang) if openai_compatible_checkbox else None
 
     # 応答状態とジェネレーター名の初期化
     responses_status = ["", "", "", ""]
@@ -103,7 +105,8 @@ async def chat_stream(
         system_text,
         query_image,
         query_text,
-        llm_answer_checkbox
+        llm_answer_checkbox,
+        lang: str = DEFAULT_LANGUAGE,
 ):
     """
     チャットストリーミング処理関数
@@ -123,10 +126,10 @@ async def chat_stream(
     has_error = False
     if not llm_answer_checkbox or len(llm_answer_checkbox) == 0:
         has_error = True
-        gr.Warning("LLM モデルを選択してください")
+        gr.Warning(t("warn_select_llm_model", lang))
     if not query_text:
         has_error = True
-        gr.Warning("ユーザー・メッセージを入力してください")
+        gr.Warning(t("warn_enter_user_message", lang))
 
     if has_error:
         yield (
@@ -182,6 +185,7 @@ async def chat_stream(
             oci_cohere_command_a_checkbox,
             oci_meta_llama_4_scout_checkbox,
             openai_compatible_checkbox,
+            lang=lang,
     ):
         # 各モデルからの応答を累積
         oci_xai_grok_4_response += oci_xai_grok_4

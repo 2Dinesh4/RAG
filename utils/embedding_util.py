@@ -13,9 +13,10 @@ import gradio as gr
 import oci
 
 from utils.common_util import get_region
+from utils.i18n_util import DEFAULT_LANGUAGE, t
 
 
-def generate_embedding_response(inputs: List[str]):
+def generate_embedding_response(inputs: List[str], lang: str = DEFAULT_LANGUAGE):
     """
     テキストからembeddingを生成する関数
 
@@ -61,7 +62,7 @@ def generate_embedding_response(inputs: List[str]):
                 print(f"テキストembedding生成エラー: {e}. 再試行中 ({retry_count}/{max_retries})...")
                 time.sleep(10 * retry_count)
                 if retry_count == max_retries:
-                    gr.Warning("保存中にエラーが発生しました。しばらくしてから再度お試しください。")
+                    gr.Warning(t("warn_save_error_retry", lang))
                     all_embeddings = []
                     return all_embeddings
 
@@ -77,7 +78,7 @@ def generate_embedding_response(inputs: List[str]):
     return converted_embeddings
 
 
-def generate_image_embedding_response(image_inputs: List[str], input_type: str = "IMAGE"):
+def generate_image_embedding_response(image_inputs: List[str], input_type: str = "IMAGE", lang: str = DEFAULT_LANGUAGE):
     """
     画像からembeddingを生成する関数
 
@@ -127,7 +128,7 @@ def generate_image_embedding_response(image_inputs: List[str], input_type: str =
                 print(f"画像embedding生成エラー: {e}. 再試行中 ({retry_count}/{max_retries})...")
                 time.sleep(10 * retry_count)
                 if retry_count == max_retries:
-                    gr.Warning("画像embedding生成中にエラーが発生しました。しばらくしてから再度お試しください。")
+                    gr.Warning(t("warn_image_embed_error_retry", lang))
                     all_embeddings = []
                     return all_embeddings
 

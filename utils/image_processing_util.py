@@ -19,6 +19,7 @@ from langchain_openai import ChatOpenAI
 from my_langchain_community.chat_models import ChatOCIGenAI
 from utils.cleanup_util import lightweight_cleanup, cleanup_llm_client_async
 from utils.common_util import get_region
+from utils.i18n_util import DEFAULT_LANGUAGE, t
 from utils.image_util import compress_image_for_display
 from utils.openai_compatible_util import OPENAI_COMPATIBLE_MODEL_KEY, get_openai_compatible_client_kwargs
 from utils.prompts_util import get_image_qa_prompt
@@ -26,7 +27,7 @@ from utils.system_util import check_database_pool_health
 
 
 async def process_single_image_streaming(image_url, query_text, llm_answer_checkbox_group, target_models, image_index,
-                                         doc_id, img_id, custom_image_prompt=None):
+                                         doc_id, img_id, custom_image_prompt=None, lang: str = DEFAULT_LANGUAGE):
     """
     単一画像を選択されたLLMモデルで処理し、ストリーミング形式で回答を返す
 
@@ -106,7 +107,14 @@ async def process_single_image_streaming(image_url, query_text, llm_answer_check
             # 表示用に画像を圧縮
             compressed_image_url = compress_image_for_display(image_url)
             # ヘッダー情報を最初にyield（圧縮された画像を使用）
-            header_text = f"\n\n---\n\n**画像 {image_index} (doc_id: {doc_id}, img_id: {img_id}) による回答：**\n\n![画像]({compressed_image_url})\n\n"
+            header_text = t(
+                "vision_single_header",
+                lang,
+                index=image_index,
+                doc_id=doc_id,
+                img_id=img_id,
+                image_url=compressed_image_url,
+            )
             yield header_text
 
             # ストリーミングで回答を取得
@@ -126,10 +134,10 @@ async def process_single_image_streaming(image_url, query_text, llm_answer_check
             # コンテンツが生成されなかった場合の処理
             if chunk_count == 0:
                 print(f"\n警告: {model} からストリーミングイベントが返されませんでした")
-                yield f"\n\n警告: {model} からの応答がありませんでした。モデルが利用できない可能性があります。\n\n"
+                yield t("vision_no_stream_events", lang, model=model)
             elif not has_content:
                 print(f"\n警告: {model} から有効なコンテンツが生成されませんでした")
-                yield f"\n\n警告: {model} から有効なコンテンツが生成されませんでした。\n\n"
+                yield t("vision_no_valid_content", lang, model=model)
 
             end_time = time.time()
             inference_time = end_time - start_time
@@ -137,7 +145,7 @@ async def process_single_image_streaming(image_url, query_text, llm_answer_check
             print(f"=== {model} での処理完了 ===\n")
 
             # 推論時間を追加
-            yield f"\n\n推論時間: {inference_time:.2f}秒\n\n"
+            yield t("inference_time_nl_fmt", lang, seconds=inference_time)
             yield "TASK_DONE"
             return
 
@@ -146,9 +154,9 @@ async def process_single_image_streaming(image_url, query_text, llm_answer_check
             # より詳細なエラー情報を提供
             error_details = str(e)
             if "No generation chunks were returned" in error_details:
-                yield f"\n\n{model} からの応答が生成されませんでした。モデルが一時的に利用できない可能性があります。しばらく待ってから再試行してください。\n\n"
+                yield t("vision_no_chunks_retry", lang, model=model)
             else:
-                yield f"\n\nエラーが発生しました: {error_details}\n\n"
+                yield t("stream_error_fmt", lang, error=error_details)
             yield "TASK_DONE"
             return
         finally:
@@ -222,6 +230,7 @@ async def process_image_answers_streaming(
         openai_compatible_image_answer_text,
         image_limit_k=5,
         custom_image_prompt=None,
+        lang: str = DEFAULT_LANGUAGE,
 ):
     """
     Vision 回答がオンの場合、検索結果から画像データを取得し、
@@ -494,7 +503,8 @@ async def process_image_answers_streaming(
                                         i,
                                         doc_id,
                                         img_id,
-                                        custom_image_prompt
+                                        custom_image_prompt,
+                                        lang=lang,
                                 ):
                                     # 各LLMの結果を現在の画像の回答として更新
 
@@ -547,7 +557,8 @@ async def process_image_answers_streaming(
                                     query_text,
                                     llm_answer_checkbox_group,
                                     target_models,
-                                    custom_image_prompt
+                                    custom_image_prompt,
+                                    lang=lang,
                             ):
                                 # 各LLMの結果を複数画像の回答として更新
 
@@ -609,7 +620,8 @@ async def process_image_answers_streaming(
                                         query_text,
                                         llm_answer_checkbox_group,
                                         target_models,
-                                        custom_image_prompt
+                                        custom_image_prompt,
+                                        lang=lang,
                                 ):
                                     # 各LLMの結果を現在のファイルの回答として更新
 
@@ -725,7 +737,8 @@ async def process_image_answers_streaming(
                                         query_text,
                                         llm_answer_checkbox_group,
                                         target_models,
-                                        custom_image_prompt
+                                        custom_image_prompt,
+                                        lang=lang,
                                 ):
                                     # 各LLMの結果を現在のファイルの回答として更新
 
@@ -899,7 +912,8 @@ async def process_image_answers_streaming(
                                         query_text,
                                         llm_answer_checkbox_group,
                                         target_models,
-                                        custom_image_prompt
+                                        custom_image_prompt,
+                                        lang=lang,
                                 ):
                                     # 各LLMの結果を現在のファイルの回答として更新
 
@@ -960,7 +974,7 @@ async def process_image_answers_streaming(
 
 
 async def process_multiple_images_streaming(image_data_list, query_text, llm_answer_checkbox_group, target_models,
-                                            custom_image_prompt=None):
+                                            custom_image_prompt=None, lang: str = DEFAULT_LANGUAGE):
     """
     複数の画像を一度にVLMに送信して処理し、ストリーミング形式で回答を返す
 
@@ -1051,7 +1065,12 @@ async def process_multiple_images_streaming(image_data_list, query_text, llm_ans
                 compressed_images_text += f"\n\n![画像{i}]({compressed_image_url})\n"
 
             # ヘッダー情報を最初にyield
-            header_text = f"\n\n---\n**{len(image_urls)}枚の画像による回答：**\n\n{compressed_images_text}\n\n"
+            header_text = t(
+                "vision_multi_header",
+                lang,
+                count=len(image_urls),
+                images=compressed_images_text,
+            )
             yield header_text
 
             # ストリーミングで回答を取得
@@ -1068,10 +1087,10 @@ async def process_multiple_images_streaming(image_data_list, query_text, llm_ans
             # コンテンツが生成されなかった場合の処理
             if chunk_count == 0:
                 print(f"\n警告: {model} からストリーミングイベントが返されませんでした")
-                yield f"\n\n警告: {model} からの応答がありませんでした。モデルが利用できない可能性があります。\n\n"
+                yield t("vision_no_stream_events", lang, model=model)
             elif not has_content:
                 print(f"\n警告: {model} から有効なコンテンツが生成されませんでした")
-                yield f"\n\n警告: {model} から有効なコンテンツが生成されませんでした。\n\n"
+                yield t("vision_no_valid_content", lang, model=model)
 
             end_time = time.time()
             inference_time = end_time - start_time
@@ -1079,7 +1098,7 @@ async def process_multiple_images_streaming(image_data_list, query_text, llm_ans
             print(f"=== {model} での処理完了 ===\n")
 
             # 推論時間を追加
-            yield f"\n\n推論時間: {inference_time:.2f}秒\n\n"
+            yield t("inference_time_nl_fmt", lang, seconds=inference_time)
             yield "TASK_DONE"
             return
 
@@ -1088,9 +1107,9 @@ async def process_multiple_images_streaming(image_data_list, query_text, llm_ans
             # より詳細なエラー情報を提供
             error_details = str(e)
             if "No generation chunks were returned" in error_details:
-                error_text = f"\n\n{model} からの応答が生成されませんでした。モデルが一時的に利用できない可能性があります。しばらく待ってから再試行してください。\n\n"
+                error_text = t("vision_no_chunks_retry", lang, model=model)
             else:
-                error_text = f"\n\nエラーが発生しました: {error_details}\n\n"
+                error_text = t("stream_error_fmt", lang, error=error_details)
             yield error_text
             yield "TASK_DONE"
             return
@@ -1146,11 +1165,11 @@ async def process_multiple_images_streaming(image_data_list, query_text, llm_ans
                     responses_status[i] = "TASK_DONE"
                 except asyncio.TimeoutError:
                     print(f"モデル {i} の処理がタイムアウトしました")
-                    responses[i] = (f"モデルの処理がタイムアウトしました")
+                    responses[i] = t("vision_timeout", lang)
                     responses_status[i] = "TASK_DONE"
                 except Exception as e:
                     print(f"モデル {i} の処理中にエラーが発生しました: {e}")
-                    responses[i] = (f"モデルの処理中にエラーが発生しました: {e}")
+                    responses[i] = t("stream_error_fmt", lang, error=e)
                     responses_status[i] = "TASK_DONE"
 
             # 応答を蓄積

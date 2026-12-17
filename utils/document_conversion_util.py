@@ -10,6 +10,7 @@ import gradio as gr
 from PIL import Image
 from pdf2image import convert_from_path
 
+from utils.i18n_util import DEFAULT_LANGUAGE, t
 from utils.office_preprocess_util import (
     DEFAULT_EXCLUDED_SHEETS,
     DEFAULT_MAX_BLOCK_CHARS,
@@ -128,7 +129,7 @@ def _save_optimized_image(image: Image.Image, filepath: str):
     logger.debug(f"最適化画像を保存: {filepath} (形式: {file_format})")
 
 
-def convert_pdf_to_markdown(file_path):
+def convert_pdf_to_markdown(file_path, lang: str = DEFAULT_LANGUAGE):
     """
     PDFファイルをMarkdownドキュメントに変換する
 
@@ -141,7 +142,7 @@ def convert_pdf_to_markdown(file_path):
     has_error = False
     if not file_path:
         has_error = True
-        gr.Warning("ファイルを選択してください")
+        gr.Warning(t("warn_select_file", lang))
     if has_error:
         return gr.File(value=None), gr.File()
 
@@ -202,7 +203,8 @@ def convert_xml_to_text_document(
         prefix_tag_text,
         main_tag_text,
         suffix_tag_text,
-        merge_checkbox
+        merge_checkbox,
+        lang: str = DEFAULT_LANGUAGE,
 ):
     """
     XMLファイルをテキストドキュメントに変換する
@@ -223,17 +225,17 @@ def convert_xml_to_text_document(
     has_error = False
     if not file_path:
         has_error = True
-        gr.Warning("ファイルを選択してください")
+        gr.Warning(t("warn_select_file", lang))
 
     # 主タグの検証
     if not main_tag_text or not main_tag_text.strip():
         has_error = True
-        gr.Warning("主タグは必須項目です。入力してください")
+        gr.Warning(t("warn_enter_main_tag", lang))
     elif main_tag_text and main_tag_text.strip():
         # 主タグにカンマが含まれていないかチェック
         if ',' in main_tag_text:
             has_error = True
-            gr.Warning("主タグは単一の文字列である必要があります。カンマ区切りの複数値は使用できません")
+            gr.Warning(t("warn_main_tag_single", lang))
 
     if has_error:
         return (
@@ -264,7 +266,7 @@ def convert_xml_to_text_document(
             main_elements = list(root)
 
         if not main_elements:
-            gr.Warning(f"指定された主タグ '{main_tag_text}' が見つかりません")
+            gr.Warning(t("warn_main_tag_not_found", lang, main_tag=main_tag_text))
             return (
                 gr.File(),  # tab_convert_document_convert_xml_to_text_file_text
                 global_tag_text,  # tab_convert_document_convert_xml_global_tag_text
@@ -345,7 +347,7 @@ def convert_xml_to_text_document(
         )
 
     except ET.ParseError as e:
-        gr.Warning(f"XMLファイルの解析に失敗しました: {str(e)}")
+        gr.Warning(t("warn_xml_parse_failed", lang, error=str(e)))
         return (
             gr.File(),  # tab_convert_document_convert_xml_to_text_file_text
             global_tag_text,  # tab_convert_document_convert_xml_global_tag_text
@@ -358,7 +360,7 @@ def convert_xml_to_text_document(
             gr.File()  # tab_load_document_file_text
         )
     except Exception as e:
-        gr.Warning(f"ファイル変換中にエラーが発生しました: {str(e)}")
+        gr.Warning(t("warn_file_convert_error", lang, error=str(e)))
         return (
             gr.File(),  # tab_convert_document_convert_xml_to_text_file_text
             global_tag_text,  # tab_convert_document_convert_xml_global_tag_text
@@ -636,6 +638,7 @@ def convert_excel_to_text_document(
         include_hidden=False,
         mode="auto",
         max_block_chars=DEFAULT_MAX_BLOCK_CHARS,
+        lang: str = DEFAULT_LANGUAGE,
 ):
     """
     Excelファイルを構造化JSONライン形式のテキストドキュメントに変換する
@@ -653,7 +656,7 @@ def convert_excel_to_text_document(
     has_error = False
     if not file_path:
         has_error = True
-        gr.Warning("ファイルを選択してください")
+        gr.Warning(t("warn_select_file", lang))
     if has_error:
         return gr.File(value=None), gr.File()
 
@@ -667,13 +670,13 @@ def convert_excel_to_text_document(
             max_block_chars=max_block_chars or DEFAULT_MAX_BLOCK_CHARS,
         )
         if not blocks:
-            gr.Warning("変換対象となるデータが見つかりませんでした")
+            gr.Warning(t("warn_no_convertible_data", lang))
             return gr.File(value=None), gr.File()
         output_file_path = create_preprocessed_output_path(source_path)
         write_evidence_document(blocks, output_file_path)
     except Exception as e:
         logger.exception("Excelファイルの構造化変換に失敗しました")
-        gr.Warning(f"ファイル変換に失敗しました: {str(e)}")
+        gr.Warning(t("warn_file_convert_failed", lang, error=str(e)))
         return gr.File(value=None), gr.File()
     return (
         gr.File(),
@@ -684,10 +687,11 @@ def convert_excel_to_text_document(
 def convert_word_to_text_document(
         file_path,
         max_block_chars=DEFAULT_MAX_BLOCK_CHARS,
+        lang: str = DEFAULT_LANGUAGE,
 ):
     """Wordファイルを見出し構造付きJSONライン形式へ変換する。"""
     if not file_path:
-        gr.Warning("ファイルを選択してください")
+        gr.Warning(t("warn_select_file", lang))
         return gr.File(value=None), gr.File()
 
     try:
@@ -697,13 +701,13 @@ def convert_word_to_text_document(
             max_block_chars=max_block_chars or DEFAULT_MAX_BLOCK_CHARS,
         )
         if not blocks:
-            gr.Warning("変換対象となるデータが見つかりませんでした")
+            gr.Warning(t("warn_no_convertible_data", lang))
             return gr.File(value=None), gr.File()
         output_file_path = create_preprocessed_output_path(source_path)
         write_evidence_document(blocks, output_file_path)
     except Exception as e:
         logger.exception("Wordファイルの構造化変換に失敗しました")
-        gr.Warning(f"ファイル変換に失敗しました: {str(e)}")
+        gr.Warning(t("warn_file_convert_failed", lang, error=str(e)))
         return gr.File(value=None), gr.File()
 
     return (
@@ -712,7 +716,7 @@ def convert_word_to_text_document(
     )
 
 
-def convert_json_to_text_document(file_path):
+def convert_json_to_text_document(file_path, lang: str = DEFAULT_LANGUAGE):
     """
     JSONファイルをテキストドキュメントに変換する
 
@@ -725,7 +729,7 @@ def convert_json_to_text_document(file_path):
     has_error = False
     if not file_path:
         has_error = True
-        gr.Warning("ファイルを選択してください")
+        gr.Warning(t("warn_select_file", lang))
     if has_error:
         return gr.File(value=None), gr.File()
 
@@ -784,7 +788,7 @@ def convert_json_to_text_document(file_path):
 
         # JSONデータが配列であることを確認
         if not isinstance(json_data, list):
-            gr.Warning("JSONファイルは配列形式である必要があります: [{}、{}、{}]")
+            gr.Warning(t("warn_json_must_be_array", lang))
             return gr.File(value=None), gr.File()
 
         # テキストファイルに変換
@@ -805,10 +809,10 @@ def convert_json_to_text_document(file_path):
         )
 
     except json.JSONDecodeError as e:
-        gr.Warning(f"JSONファイルの解析に失敗しました: {str(e)}")
+        gr.Warning(t("warn_json_parse_failed", lang, error=str(e)))
         return gr.File(value=None), gr.File()
     except Exception as e:
-        gr.Warning(f"ファイル変換中にエラーが発生しました: {str(e)}")
+        gr.Warning(t("warn_file_convert_error", lang, error=str(e)))
         return gr.File(value=None), gr.File()
 
 

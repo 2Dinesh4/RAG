@@ -19,12 +19,13 @@ logger = logging.getLogger(__name__)
 # my_langchain_community.chat_models から ChatOCIGenAI をインポート
 from my_langchain_community.chat_models import ChatOCIGenAI
 from utils.common_util import get_region
+from utils.i18n_util import DEFAULT_LANGUAGE, t
 from utils.langfuse_util import get_safe_stream_config
 from utils.image_util import encode_image
 from utils.openai_compatible_util import get_openai_compatible_client_kwargs, get_openai_compatible_label
 
 
-async def oci_xai_grok_4_task(system_text, query_image, query_text, oci_xai_grok_4_checkbox):
+async def oci_xai_grok_4_task(system_text, query_image, query_text, oci_xai_grok_4_checkbox, lang: str = DEFAULT_LANGUAGE):
     """XAI Grok-4.3モデルでのタスク処理"""
     region = get_region()
     if oci_xai_grok_4_checkbox:
@@ -76,12 +77,12 @@ async def oci_xai_grok_4_task(system_text, query_image, query_text, oci_xai_grok
         except Exception as e:
             logger.error(f"XAI grok-4.3 ストリーム処理中にエラーが発生しました: {e}")
             # エラーが発生してもストリーム処理を継続するため、エラーメッセージをyield
-            yield f"\n\nエラーが発生しました: {e}\n\n"
+            yield t("stream_error_fmt", lang, error=e)
 
         end_time = time.time()
         inference_time = end_time - start_time
         print(f"\n\n推論時間: {inference_time:.2f}秒")
-        yield f"\n\n推論時間: {inference_time:.2f}秒"
+        yield t("inference_time_fmt", lang, seconds=inference_time)
         yield "TASK_DONE"
         return
     else:
@@ -89,7 +90,7 @@ async def oci_xai_grok_4_task(system_text, query_image, query_text, oci_xai_grok
         return
 
 
-async def oci_cohere_command_a_task(system_text, query_text, oci_cohere_command_a_checkbox):
+async def oci_cohere_command_a_task(system_text, query_text, oci_cohere_command_a_checkbox, lang: str = DEFAULT_LANGUAGE):
     """Command-Aモデルでのタスク処理"""
     region = get_region()
     if oci_cohere_command_a_checkbox:
@@ -127,12 +128,12 @@ async def oci_cohere_command_a_task(system_text, query_text, oci_cohere_command_
             logger.error(f"Command-A stream処理中にエラーが発生しました: {e}")
             print(f"ERROR: Command-A streaming failed after {chunk_count} chunks: {e}")
             # エラーが発生してもstream処理を継続するため、エラーメッセージをyield
-            yield f"\n\nエラーが発生しました: {e}\n\n"
+            yield t("stream_error_fmt", lang, error=e)
 
         end_time = time.time()
         inference_time = end_time - start_time
         print(f"\n\n推論時間: {inference_time:.2f}秒")
-        yield f"\n\n推論時間: {inference_time:.2f}秒"
+        yield t("inference_time_fmt", lang, seconds=inference_time)
         yield "TASK_DONE"
         return
     else:
@@ -140,7 +141,7 @@ async def oci_cohere_command_a_task(system_text, query_text, oci_cohere_command_
         return
 
 
-async def oci_meta_llama_4_scout_task(system_text, query_image, query_text, oci_meta_llama_4_scout_checkbox):
+async def oci_meta_llama_4_scout_task(system_text, query_image, query_text, oci_meta_llama_4_scout_checkbox, lang: str = DEFAULT_LANGUAGE):
     """Llama-4-Scoutモデルでのタスク処理"""
     region = get_region()
     if oci_meta_llama_4_scout_checkbox:
@@ -191,12 +192,12 @@ async def oci_meta_llama_4_scout_task(system_text, query_image, query_text, oci_
             logger.error(f"Llama-4-Scout ストリーム処理中にエラーが発生しました: {e}")
             print(f"ERROR: Llama-4-Scout streaming failed after {chunk_count} chunks: {e}")
             # エラーが発生してもストリーム処理を継続するため、エラーメッセージをyield
-            yield f"\n\nエラーが発生しました: {e}\n\n"
+            yield t("stream_error_fmt", lang, error=e)
 
         end_time = time.time()
         inference_time = end_time - start_time
         print(f"\n\n推論時間: {inference_time:.2f}秒")
-        yield f"\n\n推論時間: {inference_time:.2f}秒"
+        yield t("inference_time_fmt", lang, seconds=inference_time)
         yield "TASK_DONE"
         return
     else:
@@ -204,7 +205,7 @@ async def oci_meta_llama_4_scout_task(system_text, query_image, query_text, oci_
         return
 
 
-async def openai_compatible_task(system_text, query_image, query_text, openai_compatible_checkbox):
+async def openai_compatible_task(system_text, query_image, query_text, openai_compatible_checkbox, lang: str = DEFAULT_LANGUAGE):
     """OpenAI-Compatibleモデルでのタスク処理"""
     if openai_compatible_checkbox:
         load_dotenv(find_dotenv())
@@ -245,12 +246,12 @@ async def openai_compatible_task(system_text, query_image, query_text, openai_co
             logger.error(f"{get_openai_compatible_label()} ストリーム処理中にエラーが発生しました: {e}")
             print(f"ERROR: {get_openai_compatible_label()} streaming failed after {chunk_count} chunks: {e}")
             # エラーが発生してもストリーム処理を継続するため、エラーメッセージをyield
-            yield f"\n\nエラーが発生しました: {e}\n\n"
+            yield t("stream_error_fmt", lang, error=e)
 
         end_time = time.time()
         inference_time = end_time - start_time
         print(f"\n\n推論時間: {inference_time:.2f}秒")
-        yield f"\n\n推論時間: {inference_time:.2f}秒"
+        yield t("inference_time_fmt", lang, seconds=inference_time)
         yield "TASK_DONE"
         return
     else:

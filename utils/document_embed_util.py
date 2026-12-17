@@ -17,6 +17,7 @@ from langchain_community.document_loaders import TextLoader
 
 from utils.common_util import get_dict_value
 from utils.embedding_util import generate_embedding_response, generate_image_embedding_response
+from utils.i18n_util import DEFAULT_LANGUAGE, t
 
 
 def embed_save_document_by_unstructured(doc_id, chunks_by, chunks_max_size,
@@ -25,7 +26,8 @@ def embed_save_document_by_unstructured(doc_id, chunks_by, chunks_max_size,
                                         chunks_language, chunks_normalize,
                                         chunks_normalize_options,
                                         pool, default_collection_name,
-                                        get_server_path_func):
+                                        get_server_path_func,
+                                        lang: str = DEFAULT_LANGUAGE):
     """
     unstructured形式のドキュメントに対して埋め込みベクトルを生成し、データベースに保存する
     
@@ -52,7 +54,7 @@ def embed_save_document_by_unstructured(doc_id, chunks_by, chunks_max_size,
     has_error = False
     if not doc_id:
         has_error = True
-        gr.Warning("ドキュメントを選択してください")
+        gr.Warning(t("warn_select_document", lang))
     if has_error:
         return (
             gr.Textbox(value=""),

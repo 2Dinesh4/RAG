@@ -8,6 +8,7 @@
 import gradio as gr
 import pandas as pd
 
+from utils.i18n_util import DEFAULT_LANGUAGE, t
 from utils.openai_compatible_util import OPENAI_COMPATIBLE_MODEL_KEY, get_openai_compatible_llm_name
 from utils.text_util import extract_citation, remove_base64_images_from_text
 
@@ -33,6 +34,7 @@ def generate_download_file(
         oci_xai_grok_4_image_response,
         oci_meta_llama_4_scout_image_response,
         openai_compatible_image_response,
+        lang: str = DEFAULT_LANGUAGE,
 ):
     """
     検索結果とLLM応答からダウンロード用のExcelファイルを生成する
@@ -49,7 +51,7 @@ def generate_download_file(
         return gr.DownloadButton(value=None, visible=False)
 
     standard_answer_text = standard_answer_text if llm_evaluation_checkbox else ""
-    df1 = pd.DataFrame({'クエリ': [query_text], '標準回答': [standard_answer_text]})
+    df1 = pd.DataFrame({t('col_query', lang): [query_text], t('col_standard_answer', lang): [standard_answer_text]})
     df2 = search_result
 
     def prepare_model(model_key, response, evaluation):
@@ -85,31 +87,31 @@ def generate_download_file(
 
     df3 = pd.DataFrame(
         {
-            'LLM モデル': [
+            t('col_llm_model', lang): [
                 "oci_xai/grok-4.3",
                 "oci_cohere/command-a",
                 "oci_meta/llama-4-scout-17b-16e-instruct",
                 get_openai_compatible_llm_name(),
             ],
-            'LLM メッセージ': [
+            t('col_llm_message', lang): [
                 oci_xai_grok_4_response,
                 oci_cohere_command_a_response,
                 oci_meta_llama_4_scout_response,
                 openai_compatible_response,
             ],
-            'Vision 回答': [
+            t('col_vision_answer', lang): [
                 remove_base64_images_from_text(oci_xai_grok_4_image_response),
                 "",
                 remove_base64_images_from_text(oci_meta_llama_4_scout_image_response),
                 remove_base64_images_from_text(openai_compatible_image_response),
             ],
-            '引用 Contexts': [
+            t('col_referenced_contexts', lang): [
                 oci_xai_grok_4_referenced_contexts,
                 oci_cohere_command_a_referenced_contexts,
                 oci_meta_llama_4_scout_referenced_contexts,
                 openai_compatible_referenced_contexts,
             ],
-            'LLM 評価結果': [
+            t('col_llm_eval_result', lang): [
                 oci_xai_grok_4_evaluation,
                 oci_cohere_command_a_evaluation,
                 oci_meta_llama_4_scout_evaluation,

@@ -16,9 +16,12 @@ import oracledb
 from langchain_community.document_loaders import TextLoader
 from unstructured.partition.auto import partition
 
+from utils.i18n_util import DEFAULT_LANGUAGE, t
+
 
 def load_document(file_path, server_directory, document_metadata,
-                  pool, default_collection_name, generate_unique_id_func):
+                  pool, default_collection_name, generate_unique_id_func,
+                  lang: str = DEFAULT_LANGUAGE):
     """
     ドキュメントファイルを読み込み、処理してデータベースに保存する
     
@@ -43,21 +46,20 @@ def load_document(file_path, server_directory, document_metadata,
     # ファイルパスの検証
     if not file_path:
         has_error = True
-        gr.Warning("ファイルを選択してください")
+        gr.Warning(t("warn_select_file", lang))
 
     # メタデータの検証
     if document_metadata:
         document_metadata = document_metadata.strip()
         if "=" not in document_metadata or '"' in document_metadata or "'" in document_metadata or '\\' in document_metadata:
             has_error = True
-            gr.Warning("メタデータの形式が正しくありません。key1=value1,key2=value2,... の形式で入力してください。")
+            gr.Warning(t("warn_invalid_metadata_format", lang))
         else:
             metadatas = document_metadata.split(",")
             for metadata in metadatas:
                 if "=" not in metadata:
                     has_error = True
-                    gr.Warning(
-                        "メタデータの形式が正しくありません。key1=value1,key2=value2,... の形式で入力してください。")
+                    gr.Warning(t("warn_invalid_metadata_format", lang))
                     break
 
     if has_error:

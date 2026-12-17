@@ -17,9 +17,10 @@ from dotenv import find_dotenv, load_dotenv, set_key, unset_key
 from oracledb import DatabaseError
 
 from .common_util import get_region
+from .i18n_util import DEFAULT_LANGUAGE, t
 
 
-def create_oci_cred(user_ocid, tenancy_ocid, fingerprint, private_key_file, region, pool=None):
+def create_oci_cred(user_ocid, tenancy_ocid, fingerprint, private_key_file, region, pool=None, lang: str = DEFAULT_LANGUAGE):
     """
     OCI認証情報を設定する
 
@@ -45,19 +46,19 @@ def create_oci_cred(user_ocid, tenancy_ocid, fingerprint, private_key_file, regi
     has_error = False
     if not user_ocid:
         has_error = True
-        gr.Warning("User OCIDを入力してください")
+        gr.Warning(t("warn_enter_user_ocid", lang))
     if not tenancy_ocid:
         has_error = True
-        gr.Warning("Tenancy OCIDを入力してください")
+        gr.Warning(t("warn_enter_tenancy_ocid", lang))
     if not fingerprint:
         has_error = True
-        gr.Warning("Fingerprintを入力してください")
+        gr.Warning(t("warn_enter_fingerprint", lang))
     if not private_key_file:
         has_error = True
-        gr.Warning("Private Keyを入力してください")
+        gr.Warning(t("warn_enter_private_key", lang))
     if not region:
         has_error = True
-        gr.Warning("Regionを選択してください")
+        gr.Warning(t("warn_select_region", lang))
 
     if has_error:
         return gr.Accordion(), gr.Textbox()
@@ -175,11 +176,11 @@ def create_oci_cred(user_ocid, tenancy_ocid, fingerprint, private_key_file, regi
         );
     END;
     """
-    gr.Info("OCI API Keyの設定が完了しました")
+    gr.Info(t("info_oci_configured", lang))
     return gr.Accordion(), gr.Textbox(value=create_oci_cred_sql.strip())
 
 
-def create_openai_cred(openai_cred_base_url, openai_cred_api_key, openai_cred_model, openai_cred_project):
+def create_openai_cred(openai_cred_base_url, openai_cred_api_key, openai_cred_model, openai_cred_project, lang: str = DEFAULT_LANGUAGE):
     """
     OpenAI-Compatible認証情報を設定する
 
@@ -195,13 +196,13 @@ def create_openai_cred(openai_cred_base_url, openai_cred_api_key, openai_cred_mo
     has_error = False
     if not openai_cred_base_url:
         has_error = True
-        gr.Warning("OpenAI-Compatible Base URLを入力してください")
+        gr.Warning(t("warn_enter_openai_base_url", lang))
     if not openai_cred_api_key:
         has_error = True
-        gr.Warning("OpenAI-Compatible API Keyを入力してください")
+        gr.Warning(t("warn_enter_openai_api_key", lang))
     if not openai_cred_model:
         has_error = True
-        gr.Warning("OpenAI-Compatible Modelを入力してください")
+        gr.Warning(t("warn_enter_openai_model", lang))
     if has_error:
         return gr.Textbox(), gr.Textbox(), gr.Textbox(), gr.Textbox()
     openai_cred_base_url = openai_cred_base_url.strip()
@@ -222,7 +223,7 @@ def create_openai_cred(openai_cred_base_url, openai_cred_api_key, openai_cred_mo
         os.environ.pop("OPENAI_PROJECT", None)
         unset_key(env_path, "OPENAI_PROJECT")
     load_dotenv(env_path)
-    gr.Info("OpenAI-Compatibleの設定が完了しました")
+    gr.Info(t("info_openai_configured", lang))
     return (
         gr.Textbox(value=openai_cred_base_url),
         gr.Textbox(value=openai_cred_api_key),
@@ -231,7 +232,7 @@ def create_openai_cred(openai_cred_base_url, openai_cred_api_key, openai_cred_mo
     )
 
 
-def create_langfuse_cred(langfuse_cred_secret_key, langfuse_cred_public_key, langfuse_cred_host):
+def create_langfuse_cred(langfuse_cred_secret_key, langfuse_cred_public_key, langfuse_cred_host, lang: str = DEFAULT_LANGUAGE):
     """
     Langfuse認証情報を設定する
 
@@ -246,13 +247,13 @@ def create_langfuse_cred(langfuse_cred_secret_key, langfuse_cred_public_key, lan
     has_error = False
     if not langfuse_cred_secret_key:
         has_error = True
-        gr.Warning("Langfuse Secret Keyを入力してください")
+        gr.Warning(t("warn_enter_langfuse_secret", lang))
     if not langfuse_cred_public_key:
         has_error = True
-        gr.Warning("Langfuse Public Keyを入力してください")
+        gr.Warning(t("warn_enter_langfuse_public", lang))
     if not langfuse_cred_host:
         has_error = True
-        gr.Warning("Langfuse Hostを入力してください")
+        gr.Warning(t("warn_enter_langfuse_host", lang))
     if has_error:
         return gr.Textbox(), gr.Textbox(), gr.Textbox()
     langfuse_cred_secret_key = langfuse_cred_secret_key.strip()
@@ -266,7 +267,7 @@ def create_langfuse_cred(langfuse_cred_secret_key, langfuse_cred_public_key, lan
     set_key(env_path, "LANGFUSE_PUBLIC_KEY", langfuse_cred_public_key, quote_mode="never")
     set_key(env_path, "LANGFUSE_HOST", langfuse_cred_host, quote_mode="never")
     load_dotenv(env_path)
-    gr.Info("Langfuse API Keyの設定が完了しました")
+    gr.Info(t("info_langfuse_configured", lang))
     return (
         gr.Textbox(value=langfuse_cred_secret_key),
         gr.Textbox(value=langfuse_cred_public_key),

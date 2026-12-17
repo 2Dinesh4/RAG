@@ -17,6 +17,7 @@ from unstructured.partition.auto import partition
 
 from utils.chunk_util import RecursiveCharacterTextSplitter
 from utils.common_util import get_dict_value
+from utils.i18n_util import DEFAULT_LANGUAGE, t
 
 
 def reset_document_chunks_result_dataframe():
@@ -82,7 +83,8 @@ def split_document_by_unstructured(doc_id, chunks_by, chunks_max_size,
                                    chunks_language, chunks_normalize,
                                    chunks_normalize_options,
                                    pool, default_collection_name,
-                                   get_server_path_func, generate_embedding_response_func):
+                                   get_server_path_func, generate_embedding_response_func,
+                                   lang: str = DEFAULT_LANGUAGE):
     """
     unstructured形式のドキュメントを分割し、チャンクをデータベースに保存する
 
@@ -110,7 +112,7 @@ def split_document_by_unstructured(doc_id, chunks_by, chunks_max_size,
     has_error = False
     if not doc_id:
         has_error = True
-        gr.Warning("ドキュメントを選択してください")
+        gr.Warning(t("warn_select_document", lang))
     if has_error:
         return (
             gr.Textbox(value=""),
@@ -370,7 +372,8 @@ WHERE doc_id = :doc_id and embed_id = :embed_id
 
 def update_document_chunks_result_detail_with_validation(doc_id, df: pd.DataFrame, chunk_id, chunk_data,
                                                          pool, default_collection_name,
-                                                         generate_embedding_response_func):
+                                                         generate_embedding_response_func,
+                                                         lang: str = DEFAULT_LANGUAGE):
     """
     ドキュメントチャンク結果詳細を更新する（バリデーション付き）
 
@@ -395,10 +398,10 @@ def update_document_chunks_result_detail_with_validation(doc_id, df: pd.DataFram
     has_error = False
     if not doc_id:
         has_error = True
-        gr.Warning("ドキュメントを選択してください")
+        gr.Warning(t("warn_select_document", lang))
     if not chunk_data or chunk_data.strip() == "":
         has_error = True
-        gr.Warning("CHUNK_DATAを入力してください")
+        gr.Warning(t("warn_enter_chunk_data", lang))
     if has_error:
         return (
             gr.Dataframe(),

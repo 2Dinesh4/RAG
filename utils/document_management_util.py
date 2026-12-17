@@ -22,6 +22,7 @@ import requests
 from oracledb import DatabaseError
 
 from utils.common_util import get_region
+from utils.i18n_util import DEFAULT_LANGUAGE, t
 from utils.rerank_util import rerank_documents_response
 
 logger = logging.getLogger(__name__)
@@ -95,7 +96,7 @@ WHERE id = :doc_id """, doc_id=doc_id)
             return cursor.fetchone()[0]
 
 
-def delete_document(pool, default_collection_name: str, server_directory, doc_ids):
+def delete_document(pool, default_collection_name: str, server_directory, doc_ids, lang: str = DEFAULT_LANGUAGE):
     """
     指定されたドキュメントを削除する
     
@@ -111,11 +112,11 @@ def delete_document(pool, default_collection_name: str, server_directory, doc_id
     has_error = False
     if not server_directory:
         has_error = True
-        gr.Warning("サーバー・ディレクトリを入力してください")
+        gr.Warning(t("warn_enter_server_dir", lang))
     print(f"{doc_ids=}")
     if not doc_ids or len(doc_ids) == 0 or (len(doc_ids) == 1 and doc_ids[0] == ''):
         has_error = True
-        gr.Warning("ドキュメントを選択してください")
+        gr.Warning(t("warn_select_document", lang))
     if has_error:
         return (
             gr.Textbox(value=""),
@@ -189,7 +190,8 @@ def search_document(
         answer_by_one_checkbox_input,
         extend_first_chunk_size_input,
         extend_around_chunk_size_input,
-        use_image
+        use_image,
+        lang: str = DEFAULT_LANGUAGE,
 ):
     """
     類似度検索を使用して質問に関連する分割を取得する
@@ -219,25 +221,24 @@ def search_document(
         # gr.Warning("クエリを入力してください")
     if not doc_id_all_checkbox_input and (not doc_id_checkbox_group_input or doc_id_checkbox_group_input == [""]):
         has_error = True
-        gr.Warning("ドキュメントを選択してください")
+        gr.Warning(t("warn_select_document", lang))
     if document_metadata_text_input:
         document_metadata_text_input = document_metadata_text_input.strip()
         if "=" not in document_metadata_text_input or '"' in document_metadata_text_input or "'" in document_metadata_text_input or '\\' in document_metadata_text_input:
             has_error = True
-            gr.Warning("メタデータの形式が正しくありません。key1=value1,key2=value2,... の形式で入力してください。")
+            gr.Warning(t("warn_invalid_metadata_format", lang))
         else:
             metadatas = document_metadata_text_input.split(",")
             for metadata in metadatas:
                 if "=" not in metadata:
                     has_error = True
-                    gr.Warning(
-                        "メタデータの形式が正しくありません。key1=value1,key2=value2,... の形式で入力してください。")
+                    gr.Warning(t("warn_invalid_metadata_format", lang))
                     break
     if has_error:
         return (
             gr.Textbox(value=""),
             gr.Markdown(
-                "**検索結果数**: 0   |   **検索キーワード**: (0)[]",
+                t("search_summary_fmt", lang, count=0, kw_count=0, keywords=""),
                 visible=True
             ),
             gr.Dataframe(
@@ -737,11 +738,11 @@ ORDER BY
                     print(f"Error executing SQL query: {e}. Retrying ({retries}/{max_retries})...")
                     time.sleep(10 * retries)
                     if retries == max_retries:
-                        gr.Warning("データベース処理中にエラーが発生しました。しばらくしてから再度お試しください。")
+                        gr.Warning(t("warn_db_error_retry", lang))
                         return (
                             gr.Textbox(value=""),
                             gr.Markdown(
-                                "**検索結果数**: 0   |   **検索キーワード**: (0)[]",
+                                t("search_summary_fmt", lang, count=0, kw_count=0, keywords=""),
                                 visible=True
                             ),
                             gr.Dataframe(
@@ -764,8 +765,13 @@ ORDER BY
                 return (
                     gr.Textbox(value=query_sql_output.strip()),
                     gr.Markdown(
-                        "**検索結果数**: " + str(len(docs_dataframe)) + "   |   **検索キーワード**: (" + str(
-                            len(search_texts)) + ")[" + ', '.join(search_texts) + "]",
+                        t(
+                            "search_summary_fmt",
+                            lang,
+                            count=len(docs_dataframe),
+                            kw_count=len(search_texts),
+                            keywords=", ".join(search_texts),
+                        ),
                         visible=True),
                     gr.Dataframe(
                         value=docs_dataframe,
@@ -922,8 +928,13 @@ ORDER BY
             return (
                 gr.Textbox(value=query_sql_output.strip()),
                 gr.Markdown(
-                    "**検索結果数**: " + str(len(docs_dataframe)) + "   |   **検索キーワード**: (" + str(
-                        len(search_texts)) + ")[" + ', '.join(search_texts) + "]",
+                    t(
+                        "search_summary_fmt",
+                        lang,
+                        count=len(docs_dataframe),
+                        kw_count=len(search_texts),
+                        keywords=", ".join(search_texts),
+                    ),
                     visible=True
                 ),
                 gr.Dataframe(

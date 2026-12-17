@@ -10,6 +10,8 @@ import oci
 import pandas as pd
 from dotenv import find_dotenv
 
+from utils.i18n_util import DEFAULT_LANGUAGE, t
+
 logger = logging.getLogger(__name__)
 
 OCI_CONFIG_PATH = "/root/.oci/config"
@@ -170,13 +172,22 @@ def _state_to_val(value):
     return {}
 
 
-def _empty_df() -> pd.DataFrame:
-    return pd.DataFrame(columns=["表示名", "状態", "OCID"])
+def _adb_columns(lang: str = DEFAULT_LANGUAGE) -> list[str]:
+    return [
+        t("adb_col_display_name", lang),
+        t("adb_col_state", lang),
+        t("adb_col_ocid", lang),
+    ]
 
 
-def _mp_to_df(mp: dict) -> pd.DataFrame:
+def _empty_df(lang: str = DEFAULT_LANGUAGE) -> pd.DataFrame:
+    return pd.DataFrame(columns=_adb_columns(lang))
+
+
+def _mp_to_df(mp: dict, lang: str = DEFAULT_LANGUAGE) -> pd.DataFrame:
     rows = [[v.get("name"), v.get("state"), ocid] for ocid, v in (mp or {}).items()]
-    return pd.DataFrame(rows, columns=["表示名", "状態", "OCID"]) if rows else _empty_df()
+    cols = _adb_columns(lang)
+    return pd.DataFrame(rows, columns=cols) if rows else _empty_df(lang)
 
 
 def _df_from_gradio_value(value) -> pd.DataFrame:
@@ -195,8 +206,10 @@ def _buttons_for_state(state: str):
     return gr.Button(interactive=can_start), gr.Button(interactive=can_stop)
 
 
-def build_adb_tab(pool=None):
+def build_adb_tab(pool=None, lang_state=None):
     default_region = _default_region()
+    if lang_state is None:
+        lang_state = gr.State(DEFAULT_LANGUAGE)
 
     with gr.Accordion(label="", open=True):
         with gr.Column(scale=1):
@@ -207,31 +220,31 @@ def build_adb_tab(pool=None):
                 interactive=True,
             )
             with gr.Row():
-                fetch_btn = gr.Button(value="ADB情報を取得", variant="primary")
+                fetch_btn = gr.Button(value=t("adb_fetch_btn", DEFAULT_LANGUAGE), variant="primary")
 
         adb_status_md = gr.Markdown(visible=False)
         adb_list_df = gr.Dataframe(
-            label="ADB情報(件数: 0)",
+            label=t("adb_df_label_zero", DEFAULT_LANGUAGE),
             interactive=False,
             wrap=True,
             visible=False,
-            value=_empty_df(),
+            value=_empty_df(DEFAULT_LANGUAGE),
         )
 
         with gr.Row():
-            start_btn = gr.Button(value="起動", interactive=False, variant="primary")
-            stop_btn = gr.Button(value="停止", interactive=False, variant="primary")
+            start_btn = gr.Button(value=t("adb_start_btn", DEFAULT_LANGUAGE), interactive=False, variant="primary")
+            stop_btn = gr.Button(value=t("adb_stop_btn", DEFAULT_LANGUAGE), interactive=False, variant="primary")
 
         btn_status_md = gr.Markdown(visible=False)
         adb_map_state = gr.State({})
         adb_selected_id = gr.State("")
 
-        def _fetch(region):
+        def _fetch(region, lang=DEFAULT_LANGUAGE):
             adb_ocid = os.environ.get("ADB_OCID", "").strip()
             if not adb_ocid or adb_ocid == "ocid1.autonomousdatabase.oc1..":
                 yield (
-                    gr.Markdown(visible=True, value="ADB_OCIDが設定されていません"),
-                    gr.Dataframe(visible=False, value=_empty_df(), label="ADB情報(件数: 0)"),
+                    gr.Markdown(visible=True, value=t("adb_ocid_missing", lang)),
+                    gr.Dataframe(visible=False, value=_empty_df(lang), label=t("adb_df_label_zero", lang)),
                     {},
                     "",
                     gr.Button(interactive=False),
@@ -240,8 +253,8 @@ def build_adb_tab(pool=None):
                 return
 
             yield (
-                gr.Markdown(visible=True, value="ADB情報を取得中..."),
-                gr.Dataframe(visible=False, value=_empty_df(), label="ADB情報(件数: 0)"),
+                gr.Markdown(visible=True, value=t("adb_fetching", lang)),
+                gr.Dataframe(visible=False, value=_empty_df(lang), label=t("adb_df_label_zero", lang)),
                 {},
                 "",
                 gr.Button(interactive=False),
@@ -251,21 +264,21 @@ def build_adb_tab(pool=None):
             wallet_status = ""
             wallet_dir = _wallet_dir()
             if not _check_wallet_files(wallet_dir):
-                wallet_status = "\nWalletファイルが見つかりません。ダウンロード中..."
+                wallet_status = t("adb_wallet_missing", lang)
                 yield (
-                    gr.Markdown(visible=True, value=f"ADB情報を取得中...{wallet_status}"),
-                    gr.Dataframe(visible=False, value=_empty_df(), label="ADB情報(件数: 0)"),
+                    gr.Markdown(visible=True, value=f"{t('adb_fetching', lang)}{wallet_status}"),
+                    gr.Dataframe(visible=False, value=_empty_df(lang), label=t("adb_df_label_zero", lang)),
                     {},
                     "",
                     gr.Button(interactive=False),
                     gr.Button(interactive=False),
                 )
                 if _download_and_extract_wallet(region, adb_ocid):
-                    wallet_status = "\nWalletファイルをダウンロードしました"
+                    wallet_status = t("adb_wallet_downloaded", lang)
                 else:
                     yield (
-                        gr.Markdown(visible=True, value="Walletファイルのダウンロードに失敗しました"),
-                        gr.Dataframe(visible=False, value=_empty_df(), label="ADB情報(件数: 0)"),
+                        gr.Markdown(visible=True, value=t("adb_wallet_failed", lang)),
+                        gr.Dataframe(visible=False, value=_empty_df(lang), label=t("adb_df_label_zero", lang)),
                         {},
                         "",
                         gr.Button(interactive=False),
@@ -273,7 +286,7 @@ def build_adb_tab(pool=None):
                     )
                     return
             else:
-                wallet_status = "\nWalletファイルは既に存在します"
+                wallet_status = t("adb_wallet_exists", lang)
 
             try:
                 cfg = _oci_config_with_region(region)
@@ -283,11 +296,11 @@ def build_adb_tab(pool=None):
                 state = adb.lifecycle_state
                 oid = adb.id
                 mp = {oid: {"name": name, "state": state}}
-                df = _mp_to_df(mp)
+                df = _mp_to_df(mp, lang)
                 start_update, stop_update = _buttons_for_state(state)
                 yield (
-                    gr.Markdown(visible=True, value=f"取得完了{wallet_status}"),
-                    gr.Dataframe(visible=True, value=df, label=f"ADB情報(件数: {len(df)})"),
+                    gr.Markdown(visible=True, value=t("adb_fetch_complete", lang, wallet_status=wallet_status)),
+                    gr.Dataframe(visible=True, value=df, label=t("adb_df_label_count", lang, count=len(df))),
                     mp,
                     oid,
                     start_update,
@@ -296,28 +309,28 @@ def build_adb_tab(pool=None):
             except Exception as e:
                 logger.error(f"_fetch error: {e}")
                 yield (
-                    gr.Markdown(visible=True, value=f"エラー: {e}"),
-                    gr.Dataframe(visible=False, value=_empty_df(), label="ADB情報(件数: 0)"),
+                    gr.Markdown(visible=True, value=t("adb_error_prefix", lang, error=e)),
+                    gr.Dataframe(visible=False, value=_empty_df(lang), label=t("adb_df_label_zero", lang)),
                     {},
                     "",
                     gr.Button(interactive=False),
                     gr.Button(interactive=False),
                 )
 
-        def _on_row_select(evt: gr.SelectData, current_df, mp):
+        def _on_row_select(evt: gr.SelectData, current_df, mp, lang=DEFAULT_LANGUAGE):
             try:
                 df = _df_from_gradio_value(current_df)
                 row_index = evt.index[0] if isinstance(evt.index, (list, tuple)) else evt.index
                 if len(df) <= row_index:
                     raise IndexError(row_index)
-                ocid = str(df.iloc[row_index]["OCID"])
-                name = str(df.iloc[row_index]["表示名"])
-                state = str(df.iloc[row_index]["状態"])
+                name = str(df.iloc[row_index, 0])
+                state = str(df.iloc[row_index, 1])
+                ocid = str(df.iloc[row_index, 2])
                 info = _state_to_val(mp).get(ocid) or {}
                 state = info.get("state") or state
                 start_update, stop_update = _buttons_for_state(state)
                 return (
-                    gr.Markdown(visible=True, value=f"選択: {name} / 状態: {state}"),
+                    gr.Markdown(visible=True, value=t("adb_selected_status", lang, name=name, state=state)),
                     start_update,
                     stop_update,
                     ocid,
@@ -325,30 +338,30 @@ def build_adb_tab(pool=None):
             except Exception as e:
                 logger.error(f"_on_row_select error: {e}")
                 return (
-                    gr.Markdown(visible=True, value="行をクリックしてADBを選択してください"),
+                    gr.Markdown(visible=True, value=t("adb_select_row_prompt", lang)),
                     gr.Button(interactive=False),
                     gr.Button(interactive=False),
                     "",
                 )
 
-        def _start(region, selected_id, mp):
+        def _start(region, selected_id, mp, lang=DEFAULT_LANGUAGE):
             mpv = _state_to_val(mp)
             if not selected_id:
                 yield (
-                    gr.Markdown(visible=True, value="ADBが選択されていません"),
+                    gr.Markdown(visible=True, value=t("adb_not_selected", lang)),
                     gr.Button(interactive=False),
                     gr.Button(interactive=False),
                     mpv,
-                    gr.Dataframe(visible=True, value=_mp_to_df(mpv), label=f"ADB情報(件数: {len(mpv)})"),
+                    gr.Dataframe(visible=True, value=_mp_to_df(mpv, lang), label=t("adb_df_label_count", lang, count=len(mpv))),
                 )
                 return
 
             yield (
-                gr.Markdown(visible=True, value="起動をリクエスト中..."),
+                gr.Markdown(visible=True, value=t("adb_start_requesting", lang)),
                 gr.Button(interactive=False),
                 gr.Button(interactive=False),
                 mpv,
-                gr.Dataframe(visible=True, value=_mp_to_df(mpv), label=f"ADB情報(件数: {len(mpv)})"),
+                gr.Dataframe(visible=True, value=_mp_to_df(mpv, lang), label=t("adb_df_label_count", lang, count=len(mpv))),
             )
             try:
                 adb = _start_adb(region, selected_id)
@@ -356,40 +369,40 @@ def build_adb_tab(pool=None):
                 name = mpv.get(selected_id, {}).get("name", selected_id)
                 mpv[selected_id] = {"name": name, "state": state}
                 yield (
-                    gr.Markdown(visible=True, value="起動リクエストを送信しました。数分後にADB情報を再取得してください。"),
+                    gr.Markdown(visible=True, value=t("adb_start_sent", lang)),
                     gr.Button(interactive=False),
                     gr.Button(interactive=True),
                     mpv,
-                    gr.Dataframe(visible=True, value=_mp_to_df(mpv), label=f"ADB情報(件数: {len(mpv)})"),
+                    gr.Dataframe(visible=True, value=_mp_to_df(mpv, lang), label=t("adb_df_label_count", lang, count=len(mpv))),
                 )
             except Exception as e:
                 logger.error(f"_start error: {e}")
                 yield (
-                    gr.Markdown(visible=True, value=f"起動エラー: {e}"),
+                    gr.Markdown(visible=True, value=t("adb_start_error", lang, error=e)),
                     gr.Button(interactive=True),
                     gr.Button(interactive=False),
                     mpv,
-                    gr.Dataframe(visible=True, value=_mp_to_df(mpv), label=f"ADB情報(件数: {len(mpv)})"),
+                    gr.Dataframe(visible=True, value=_mp_to_df(mpv, lang), label=t("adb_df_label_count", lang, count=len(mpv))),
                 )
 
-        def _stop(region, selected_id, mp):
+        def _stop(region, selected_id, mp, lang=DEFAULT_LANGUAGE):
             mpv = _state_to_val(mp)
             if not selected_id:
                 yield (
-                    gr.Markdown(visible=True, value="ADBが選択されていません"),
+                    gr.Markdown(visible=True, value=t("adb_not_selected", lang)),
                     gr.Button(interactive=False),
                     gr.Button(interactive=False),
                     mpv,
-                    gr.Dataframe(visible=True, value=_mp_to_df(mpv), label=f"ADB情報(件数: {len(mpv)})"),
+                    gr.Dataframe(visible=True, value=_mp_to_df(mpv, lang), label=t("adb_df_label_count", lang, count=len(mpv))),
                 )
                 return
 
             yield (
-                gr.Markdown(visible=True, value="停止をリクエスト中..."),
+                gr.Markdown(visible=True, value=t("adb_stop_requesting", lang)),
                 gr.Button(interactive=False),
                 gr.Button(interactive=False),
                 mpv,
-                gr.Dataframe(visible=True, value=_mp_to_df(mpv), label=f"ADB情報(件数: {len(mpv)})"),
+                gr.Dataframe(visible=True, value=_mp_to_df(mpv, lang), label=t("adb_df_label_count", lang, count=len(mpv))),
             )
             try:
                 if pool is not None:
@@ -402,25 +415,25 @@ def build_adb_tab(pool=None):
                 name = mpv.get(selected_id, {}).get("name", selected_id)
                 mpv[selected_id] = {"name": name, "state": state}
                 yield (
-                    gr.Markdown(visible=True, value="停止リクエストを送信しました。数分後にADB情報を再取得してください。"),
+                    gr.Markdown(visible=True, value=t("adb_stop_sent", lang)),
                     gr.Button(interactive=False),
                     gr.Button(interactive=False),
                     mpv,
-                    gr.Dataframe(visible=True, value=_mp_to_df(mpv), label=f"ADB情報(件数: {len(mpv)})"),
+                    gr.Dataframe(visible=True, value=_mp_to_df(mpv, lang), label=t("adb_df_label_count", lang, count=len(mpv))),
                 )
             except Exception as e:
                 logger.error(f"_stop error: {e}")
                 yield (
-                    gr.Markdown(visible=True, value=f"停止エラー: {e}"),
+                    gr.Markdown(visible=True, value=t("adb_stop_error", lang, error=e)),
                     gr.Button(interactive=False),
                     gr.Button(interactive=True),
                     mpv,
-                    gr.Dataframe(visible=True, value=_mp_to_df(mpv), label=f"ADB情報(件数: {len(mpv)})"),
+                    gr.Dataframe(visible=True, value=_mp_to_df(mpv, lang), label=t("adb_df_label_count", lang, count=len(mpv))),
                 )
 
         fetch_btn.click(
             _fetch,
-            inputs=[region_input],
+            inputs=[region_input, lang_state],
             outputs=[
                 adb_status_md,
                 adb_list_df,
@@ -432,16 +445,24 @@ def build_adb_tab(pool=None):
         )
         adb_list_df.select(
             _on_row_select,
-            inputs=[adb_list_df, adb_map_state],
+            inputs=[adb_list_df, adb_map_state, lang_state],
             outputs=[adb_status_md, start_btn, stop_btn, adb_selected_id],
         )
         start_btn.click(
             _start,
-            inputs=[region_input, adb_selected_id, adb_map_state],
+            inputs=[region_input, adb_selected_id, adb_map_state, lang_state],
             outputs=[btn_status_md, start_btn, stop_btn, adb_map_state, adb_list_df],
         )
         stop_btn.click(
             _stop,
-            inputs=[region_input, adb_selected_id, adb_map_state],
+            inputs=[region_input, adb_selected_id, adb_map_state, lang_state],
             outputs=[btn_status_md, start_btn, stop_btn, adb_map_state, adb_list_df],
         )
+
+        return {
+            "fetch_btn": fetch_btn,
+            "adb_list_df": adb_list_df,
+            "start_btn": start_btn,
+            "stop_btn": stop_btn,
+            "adb_map_state": adb_map_state,
+        }
