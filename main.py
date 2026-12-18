@@ -1036,6 +1036,47 @@ theme = gr.themes.Default(
 
 with gr.Blocks(css=custom_css, theme=theme) as app:
     lang_state = gr.State(value="en")
+    guide_open_state = gr.State(value=False)
+
+    with gr.Column(visible=False, elem_classes="user_guide_modal") as user_guide_modal:
+        with gr.Column(elem_classes="user_guide_card"):
+            with gr.Row(elem_classes="user_guide_topbar"):
+                with gr.Column(scale=2, min_width=240, elem_classes="user_guide_title_col"):
+                    guide_title_md = gr.Markdown(
+                        value=t("guide_title", DEFAULT_LANGUAGE),
+                        elem_classes="user_guide_title",
+                    )
+                with gr.Column(scale=1, min_width=280, elem_classes="user_guide_actions_col"):
+                    with gr.Row(elem_classes="user_guide_actions"):
+                        guide_en_btn = gr.Button(
+                            value="English",
+                            variant="primary",
+                            size="sm",
+                            elem_classes=["lang_btn", "lang_btn_active"],
+                        )
+                        guide_ja_btn = gr.Button(
+                            value="日本語",
+                            variant="secondary",
+                            size="sm",
+                            elem_classes=["lang_btn"],
+                        )
+                        guide_close_btn = gr.Button(
+                            value=t("guide_back_btn", DEFAULT_LANGUAGE),
+                            variant="secondary",
+                            size="sm",
+                            elem_classes=["guide_close_btn"],
+                        )
+            guide_body_md = gr.Markdown(
+                value=t("guide_body", DEFAULT_LANGUAGE),
+                elem_classes="user_guide_body",
+            )
+            with gr.Row(elem_classes="user_guide_footer"):
+                guide_bottom_close_btn = gr.Button(
+                    value=t("guide_back_btn", DEFAULT_LANGUAGE),
+                    variant="secondary",
+                    size="sm",
+                    elem_classes=["guide_close_btn"],
+                )
 
     with gr.Row(elem_classes="header_top_row"):
         with gr.Column(scale=1, min_width=240, elem_classes="header_spacer_col"):
@@ -3146,6 +3187,24 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
                     elem_classes=["lang_btn", "lang_btn_active"] if not is_en else ["lang_btn"],
                 ),
             ),
+            (
+                guide_en_btn,
+                gr.update(
+                    variant="primary" if is_en else "secondary",
+                    elem_classes=["lang_btn", "lang_btn_active"] if is_en else ["lang_btn"],
+                ),
+            ),
+            (
+                guide_ja_btn,
+                gr.update(
+                    variant="primary" if not is_en else "secondary",
+                    elem_classes=["lang_btn", "lang_btn_active"] if not is_en else ["lang_btn"],
+                ),
+            ),
+            (guide_title_md, gr.update(value=t("guide_title", target_lang))),
+            (guide_close_btn, gr.update(value=t("guide_back_btn", target_lang))),
+            (guide_body_md, gr.update(value=t("guide_body", target_lang))),
+            (guide_bottom_close_btn, gr.update(value=t("guide_back_btn", target_lang))),
             (app_title_md, gr.update(value=t("app_title", target_lang))),
             (app_subtitle_md, gr.update(value=t("app_subtitle", target_lang))),
             (footer_disclaimer_md, gr.update(value=t("footer_disclaimer", target_lang))),
@@ -3333,6 +3392,28 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
     def _select_language(target_lang, current_test_query, adb_map):
         return tuple(upd for _, upd in _build_lang_targets(target_lang, current_test_query, adb_map))
 
+    def _open_user_guide(current_lang):
+        is_en = current_lang == "en"
+        return (
+            True,
+            gr.update(visible=True),
+            gr.update(value=t("guide_title", current_lang)),
+            gr.update(
+                variant="primary" if is_en else "secondary",
+                elem_classes=["lang_btn", "lang_btn_active"] if is_en else ["lang_btn"],
+            ),
+            gr.update(
+                variant="primary" if not is_en else "secondary",
+                elem_classes=["lang_btn", "lang_btn_active"] if not is_en else ["lang_btn"],
+            ),
+            gr.update(value=t("guide_back_btn", current_lang)),
+            gr.update(value=t("guide_body", current_lang)),
+            gr.update(value=t("guide_back_btn", current_lang)),
+        )
+
+    def _close_user_guide():
+        return False, gr.update(visible=False)
+
     lang_inputs = [tab_create_oci_cred_test_query_text, adb_components["adb_map_state"]]
 
     lang_en_btn.click(
@@ -3344,6 +3425,40 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
         lambda q, m: _select_language("ja", q, m),
         inputs=lang_inputs,
         outputs=lang_outputs,
+    )
+    guide_en_btn.click(
+        lambda q, m: _select_language("en", q, m),
+        inputs=lang_inputs,
+        outputs=lang_outputs,
+    )
+    guide_ja_btn.click(
+        lambda q, m: _select_language("ja", q, m),
+        inputs=lang_inputs,
+        outputs=lang_outputs,
+    )
+    lang_help_btn.click(
+        _open_user_guide,
+        inputs=[lang_state],
+        outputs=[
+            guide_open_state,
+            user_guide_modal,
+            guide_title_md,
+            guide_en_btn,
+            guide_ja_btn,
+            guide_close_btn,
+            guide_body_md,
+            guide_bottom_close_btn,
+        ],
+    )
+    guide_close_btn.click(
+        _close_user_guide,
+        inputs=None,
+        outputs=[guide_open_state, user_guide_modal],
+    )
+    guide_bottom_close_btn.click(
+        _close_user_guide,
+        inputs=None,
+        outputs=[guide_open_state, user_guide_modal],
     )
 
 app.queue()

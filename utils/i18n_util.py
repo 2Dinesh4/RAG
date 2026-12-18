@@ -304,6 +304,203 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "col_human_eval_result": "Human Evaluation Result",
         "col_human_comment": "Human Comment",
         "col_created_date": "Created At",
+
+        # User Guide Landing Page
+        "guide_title": "# User Guide — No.1-RAG",
+        "guide_back_btn": "← Back to App",
+        "guide_body": """## Ask questions about your own documents
+
+Upload a file. Ask a question in plain language. Get an answer that shows you exactly which part of the document it came from.
+
+> **Before you start:** Log in with the username and password your administrator gave you.
+
+---
+
+## Which screen do you need?
+
+The tool has three tabs across the top. Most daily users only need the third tab (**RAG Evaluation**).
+
+| Tab | What it is for | Who uses it |
+| --- | --- | --- |
+| **Environment Settings** | One-time setup. Connects the tool to the AI service and builds the storage. | Administrator, once |
+| **LLM Evaluation** | Chat with the AI using *no* documents. For comparing models and diagnosing bad answers. | Anyone, occasionally |
+| **RAG Evaluation** | The real tool. Upload documents and ask questions about them. | Everyone, daily |
+
+*If the tool already works, skip straight to **Asking questions about documents** below.*
+
+---
+
+## Tab 1 · Environment Settings
+
+### Setting it up
+
+Nothing in the tool works until this is done. It is done once, by an administrator. Do these three in order — each one needs the one before it.
+
+#### Step S1 · Connect the AI service
+- **Go to:** `Environment Settings` → `OCI GenAI Settings*`
+- **Do:** Paste in the four values from an OCI API key — `User OCID*`, `Tenancy OCID*`, `Fingerprint*` — and upload the `Private Key*` (`.pem`) file. Choose your `Region*`. Click **Configure / Reconfigure**.
+- **✓ Done when:** The generated SQL appears with no error.
+- *Why:* The tool cannot read documents or write answers without this. It is the key to the AI service.
+
+#### Step S2 · Test that the key works
+- **Go to:** Same screen → open `Test OCI GenAI`
+- **Do:** Click **Test**.
+- **✓ Done when:** A long list of numbers appears in `Vector`. That means it works.
+- *Never skip this.* If the test fails, the next step fails too — and with a far more confusing error.
+
+#### Step S3 · Create the storage
+- **Go to:** Same screen → `Create Tables*`
+- **Do:** Click **Create / Recreate**.
+- **✓ Done when:** The executed SQL appears with no error.
+- *Why:* This builds the tables that hold your documents. It needs Step S2 to have passed, because it asks the AI to process a test word to work out the storage size.
+
+### Optional extras on the same screen
+- **`OpenAI-Compatible Settings (Optional)`**: Connect your own AI model. Fill in the Base URL, API Key, and Model name, and it appears as an additional choice everywhere.
+- **`Langfuse Settings (Optional)`**: Records every AI call so you can look back at what happened. Useful when answers go wrong.
+- **`Autonomous Database`**: Start and stop the database. If you stop it, restart the application afterwards or the tool stays disconnected.
+
+### If the test in S2 fails
+
+| What it says | What is wrong |
+| --- | --- |
+| **Permission error** | The account is not allowed to use the AI service. An administrator must grant it. |
+| **Network error** | The database cannot reach the AI service. A network problem, not a key problem. |
+| **Model not found** | The AI service is not available in the region you chose. Pick a different region. |
+
+---
+
+## Tab 2 · LLM Evaluation
+
+### Testing the AI on its own
+
+A plain chat screen with your documents taken out. The AI answers from its own general knowledge only. Nothing here is saved.
+
+#### Two reasons to use it
+- **Compare the models:** Ask the same question and see all the answers side by side. The quickest way to decide which models to tick on the document screen.
+- **Find out what went wrong:** When an answer on the document screen is bad, this tells you whether the *search* or the *AI* was at fault (see the recipe below).
+
+#### How to use it
+
+| Control | What to do |
+| --- | --- |
+| **LLM Models*** | Tick the models you want. Each gets its own answer box, and they all answer at once. |
+| **System Message** | Collapsed. The standing instructions given to the AI. The best place to test prompt wording before using it for real. |
+| **Image File (Optional)** | Collapsed. Upload a photo, screenshot, or scan and ask about it. JPEG is safest. *Note: Command-A ignores images entirely.* |
+| **User Message*** | Type your question here, then click **Send**. |
+
+### The recipe: is it the search, or the AI?
+
+Use this when an answer on the document screen is wrong. It takes two minutes and saves hours of guessing. The results table it refers to is explained in the next section.
+
+#### A · Look at the results table first
+On the document screen, find the piece of text that *should* have answered your question. Is it in the table at all?
+- If it is missing → **the search is at fault.** Raise `Similarity Search Top-K*`. Stop here.
+
+#### B · Copy that text into this screen
+Copy the `CONTENT` column. Paste it into `User Message*` with your question underneath, like this:
+
+`Answer using only this text:` … paste … `Question:` … your question …
+
+#### C · Read the answer
+- Correct now → **the AI is fine.** The problem is the search or the prompt.
+- Still wrong → **this model cannot handle your material.** Try a different one.
+
+---
+
+## Tab 3 · RAG Evaluation
+
+### Asking questions about documents
+
+This is the whole tool. Steps 1 to 3 you do once per document. After that, you only ever do Step 4.
+
+#### Step 1 · Upload your document
+- **Go to:** `RAG Evaluation` → `Step-1. Load`
+- **Do:** Drop your file into `File*` (works with PDF, Word, Excel, PowerPoint, text), then click **Load**.
+- **✓ Done when:** A Doc ID appears, and you can see the start of your text in `Content (Preview)`.
+- Read that text. If it looks scrambled or empty, the file did not read properly — stop and fix it, because nothing after this will work.
+
+#### Step 2 · Cut it into pieces
+- **Go to:** Same screen → `Step-2. Split, Vectorize & Save`
+- **Do:** Select your document, then click **Split**.
+- **✓ Done when:** A table of small text pieces appears in `Chunk Results`.
+- The tool searches small pieces, not whole files. You can edit any piece in this table before moving on.
+
+#### Step 3 · Make it searchable
+- **Go to:** Same screen → click **Vectorize & Save (May take time for large data)**
+- **Do:** Wait. A large file takes a few minutes.
+- **✓ Done when:** The message says it has saved.
+- Wait one more minute before searching. The keyword index refreshes every 60 seconds.
+
+#### Step 4 · Ask your question
+- **Go to:** `Step-4. Chat with Documents`
+- **Do:** Tick one or more AI models → type your question in `Query*` → click **Send**.
+- **✓ Done when:** Answers appear, plus a table showing which parts of your document were used.
+- That is it. To ask another question, just repeat Step 4.
+
+### Reading the answer screen
+
+The table comes first, the answers below it. Always glance at the table — it shows what the AI was actually given.
+
+| Column | What it means |
+| --- | --- |
+| **CONTENT** | The piece of text that was found |
+| **SOURCE** | Which file it came from |
+| **DISTANCE** | How close it is in meaning. Smaller is closer. |
+| **SCORE** | How relevant after re-sorting. Bigger is better. |
+| **KEY_WORDS** | The words used for keyword search |
+
+### The main settings
+
+The sliders just above the question box. The defaults are sensible — change them only if answers are not good enough.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| **Similarity Search Top-K*** | `20` | How many pieces to find. Raise it if the right text is never found. |
+| **Similarity Search Threshold*** | `0.70` | How similar a piece must be to count. Lower it to get more results. |
+| **Rerank Model*** | `on` | Re-sorts results by true relevance. Leave this on — it is the single biggest quality gain. |
+| **Rerank Top-K*** | `5` | How many pieces the AI actually reads. |
+| **Rerank Score Threshold*** | `0.4` | Minimum relevance to keep. Lower it for more results. |
+
+### Advanced settings
+
+A collapsed panel (`Advanced Settings`) on the same screen. Open it only when you need one of these:
+
+- **`Extend-Around-K`**: Answer stops mid-sentence? Set this to `4`. It pulls in the text just before and after each result.
+- **`Text Search`**: Turn on when searching for an exact code, part number, or name. Meaning-search is bad at those.
+- **`Include Citations in Answer`**: Shows where each fact came from. Worth leaving on.
+- **`Answer Using Highest-Ranked Document Only`**: Answer from the single best document only, ignoring the rest.
+- **`Metadata`**: Filter by tags you typed in at upload time, as `key=value`.
+- **`RAG Prompt Settings`**: The instructions given to the AI. Edit carefully — it resets when you reload the page.
+- **`Vision Answer`**: For documents that are pictures or scans. *Warning: switching it on disables Extend-Around-K, citations, and several other settings.*
+
+### The other screens
+- **`Step-0. Preprocessing`**: Converts Excel, Word, XML, and JSON so each row stays whole. Use it before Step 1 for spreadsheets and procedure manuals.
+- **`Step-3. Delete (Optional)`**: Removes a document and everything stored from it.
+- **`Step-5. Download Evaluation Report`**: Downloads every question and answer as an Excel file, including any ratings people gave.
+
+### If something goes wrong
+
+| What you see | What to do |
+| --- | --- |
+| **It says the answer is not in the context** | Your documents may not cover it. Or raise `Similarity Search Top-K*` to `40` and ask again. |
+| **The answer stops mid-sentence** | `Advanced Settings` → set `Extend-Around-K` to `4`. |
+| **Keyword search finds nothing** | Wait one minute after saving. The index refreshes every 60 seconds. |
+| **No pieces appear after Split** | The file did not read properly. Go back to Step 1 and check the text. |
+| **One model shows an error** | That model is not available in your region. Untick it and use another. |
+| **Answer is wrong, but the right text *is* in the table** | The AI misread it. Use the recipe above, then try a different model. |
+| **The right text is not in the table at all** | A search problem, not an AI problem. Raise `Similarity Search Top-K*`, or lower `Similarity Search Threshold*`. |
+| **Nothing works at all, on every screen** | Setup is incomplete or broken. An administrator should redo Steps S1 to S3. |
+
+---
+
+## Three rules worth remembering
+
+1. **Read the results table before you trust the answer.** It shows what the AI was given.
+2. **Steps 1 to 3 happen once per document.** After that, you only ask questions.
+3. **If an answer is wrong, check the table first.** Is the right text even there? That tells you whether to fix the search or change the model.
+
+---
+*No.1-RAG — internal document question-answering tool. Ask your administrator for access or for new documents to be loaded.*""",
     },
     "ja": {
         # Header & Footer
@@ -594,6 +791,203 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "col_human_eval_result": "Human 評価結果",
         "col_human_comment": "Human コメント",
         "col_created_date": "作成日時",
+
+        # User Guide Landing Page
+        "guide_title": "# ユーザーガイド — No.1-RAG",
+        "guide_back_btn": "← アプリに戻る",
+        "guide_body": """## 自分のドキュメントに質問する
+
+ファイルをアップロードして、普段の言葉で質問するだけ。ドキュメントのどの部分から回答したのかも、ひと目で分かります。
+
+> **始める前に:** 管理者から案内されたユーザー名とパスワードでログインしてください。
+
+---
+
+## どの画面を使えばいい？
+
+画面上部には3つのタブがあります。日常的に使うのは主に3番目の **RAG評価** タブです。
+
+| タブ | 用途 | 使う人 |
+| --- | --- | --- |
+| **環境設定** | 初回のみのセットアップ。AIサービスへの接続とデータベース領域の作成を行います。 | 管理者（初回のみ） |
+| **LLM評価** | ドキュメントを使わずにAIとチャットします。モデルの比較や誤回答の原因切り分けに使います。 | 誰でも（必要時のみ） |
+| **RAG評価** | メイン機能です。ドキュメントを登録して質問を行います。 | 全員（日常利用） |
+
+*すでに初期設定が完了している場合は、下の **「ドキュメントに質問する」** までスキップしてください。*
+
+---
+
+## Tab 1 · 環境設定
+
+### 初期セットアップ手順
+
+この設定が完了するまでツールは動作しません。管理者が初回のみ、**S1 → S2 → S3 の順番で**実行してください（前のステップの成功が必要です）。
+
+#### Step S1 · AIサービスに接続する
+- **場所:** `環境設定` → `OCI GenAIの設定*`
+- **操作:** OCI APIキーの4つの値（`User OCID*`、`Tenancy OCID*`、`Fingerprint*`）を入力し、`Private Key*`（`.pem` ファイル）をアップロードします。`Region*` を選択し、**設定/再設定** をクリックします。
+- **✓ 完了条件:** 生成されたSQLがエラーなしで表示されること。
+- *理由:* これがないとドキュメントの読み込みや回答生成ができません。AIサービスを使うための鍵になります。
+
+#### Step S2 · キーが動作するかテストする
+- **場所:** 同じ画面 → `OCI GenAIのテスト` を開く
+- **操作:** **テスト** ボタンをクリックします。
+- **✓ 完了条件:** `ベクトル` 欄に長い数値のリストが表示されれば成功です。
+- *絶対にスキップしないでください。* ここで失敗すると次のステップも必ず失敗し、原因が分かりにくいエラーになります。
+
+#### Step S3 · データ保存用テーブルを作成する
+- **場所:** 同じ画面 → `テーブルの作成*`
+- **操作:** **作成/再作成** ボタンをクリックします。
+- **✓ 完了条件:** 実行されたSQLがエラーなしで表示されること。
+- *理由:* ドキュメントを保存するテーブルを作成します。テスト用の単語をAIでベクトル化してサイズを決めるため、Step S2 の成功が必須です。
+
+### 同じ画面にあるオプション機能
+- **`OpenAI-Compatibleの設定(オプション)`**: 独自のAIモデルを接続できます。URL・APIキー・モデル名を入力すると、各画面で4つ目の選択肢として利用できます。
+- **`Langfuseの設定(オプション)`**: すべてのAI呼び出し履歴を記録し、後から確認できます。回答精度を調査する際に便利です。
+- **`Autonomous Database`**: データベースの起動・停止を行います。停止した場合は、その後アプリケーションを再起動しないと再接続されません。
+
+### Step S2 のテストが失敗した場合
+
+| 表示される内容 | 原因 |
+| --- | --- |
+| **権限エラー (Permission error)** | このアカウントにAIサービス利用権限がありません。管理者に権限付与を依頼してください。 |
+| **ネットワークエラー (Network error)** | データベースからAIサービスへ接続できていません。APIキーではなくネットワーク側の問題です。 |
+| **モデル未検出 (Model not found)** | 選択したリージョンではそのAIサービスが利用できません。別のリージョンを選んでください。 |
+
+---
+
+## Tab 2 · LLM評価
+
+### AI単体の性能をテストする
+
+ドキュメントを参照しないプレーンなチャット画面です。AIは一般的な事前学習知識のみで回答し、ここでの内容は保存されません。
+
+#### 主な2つの用途
+- **モデル同士を比較する:** 同じ質問を投げて複数の回答を並べて比較できます。ドキュメント検索画面でどのモデルにチェックを入れるか決めるのに最適です。
+- **誤回答の原因を切り分ける:** ドキュメント画面で回答がおかしいとき、原因が **「検索」** と **「AI」** のどちらにあるかを特定できます（下記の手順を参照）。
+
+#### 使い方
+
+| 項目 | 操作方法 |
+| --- | --- |
+| **LLM モデル*** | 使いたいモデルにチェックを入れます。選択したすべてのモデルが同時に回答を返します。 |
+| **システム・メッセージ** | 折りたたみパネル。AIへの基本指示を設定します。本番適用前にプロンプト文面を試すのに便利です。 |
+| **画像ファイル(オプション)** | 折りたたみパネル。写真・スクリーンショット・スキャン画像をアップロードして質問できます（JPEG推奨）。※Command-A は画像を無視します。 |
+| **ユーザー・メッセージ*** | 質問を入力し、**送信** をクリックします。 |
+
+### 原因切り分け手順：検索の問題？それとも AI の問題？
+
+ドキュメント画面で回答が間違っていたときに使います。2分で切り分けられ、無駄な試行錯誤を防げます。
+
+#### A · まず検索結果テーブルを確認する
+ドキュメント画面で、本来答えが書かれている箇所が検索結果テーブルに含まれているか確認します。
+- テーブルに全く入っていない場合 → **検索側の問題です。** `類似検索 Top-K*` を増やしてください（ここで終了）。
+
+#### B · そのテキストをこの画面にコピーする
+検索結果テーブルの `CONTENT` 列をコピーし、次のように質問文とあわせて `ユーザー・メッセージ*` に貼り付けます：
+
+`次のテキストのみを使って回答してください:` … 貼り付け … `質問:` … あなたの質問 …
+
+#### C · 回答を確認する
+- 正しく答えられた場合 → **AIモデルは正常です。** 問題は検索設定またはプロンプトにあります。
+- それでも間違う場合 → **このモデルでは該当内容をうまく扱えません。** 別のモデルを試してください。
+
+---
+
+## Tab 3 · RAG評価
+
+### ドキュメントに質問する
+
+ここがツールの本体です。Step 1〜3 はドキュメント登録時に1回だけ行います。その後は毎回 Step 4 だけを使います。
+
+#### Step 1 · ドキュメントを読み込む
+- **場所:** `RAG評価` → `Step-1.読込み`
+- **操作:** `ファイル*` にファイルをドロップし（PDF / Word / Excel / PowerPoint / テキスト対応）、**読込み** をクリックします。
+- **✓ 完了条件:** Doc ID が表示され、`コンテンツ（先頭部分）` にテキストの先頭が表示されること。
+- 必ずプレビューを確認してください。文字化けや空欄の場合は正しく読み込めていないため、先に進まずファイルを修正してください。
+
+#### Step 2 · 小さなチャンクに分割する
+- **場所:** 同じ画面 → `Step-2.分割・ベクトル化・保存`
+- **操作:** 対象のドキュメントを選択し、**分割** をクリックします。
+- **✓ 完了条件:** `チャンク結果` テーブルに分割されたテキスト一覧が表示されること。
+- ツールはファイル全体ではなく小さなチャンク単位で検索します。必要に応じてこのテーブル上で内容を直接編集できます。
+
+#### Step 3 · 検索可能にする（ベクトル化・保存）
+- **場所:** 同じ画面 → **ベクトル化して保存（データ量が多いと時間がかかる）** をクリック
+- **操作:** 処理完了まで待ちます（大きなファイルは数分かかります）。
+- **✓ 完了条件:** 保存完了のメッセージが表示されること。
+- 保存後、検索する前にさらに **1分ほど待ってください**。キーワード検索用のインデックスは60秒ごとに更新されます。
+
+#### Step 4 · 質問する
+- **場所:** `Step-4.ドキュメントとチャット`
+- **操作:** AIモデルを1つ以上チェック → `クエリ*` に質問を入力 → **送信** をクリック。
+- **✓ 完了条件:** 回答とともに、参照されたドキュメント部分のテーブルが表示されます。
+- 以上です。別の質問をしたいときは Step 4 を繰り返すだけです。
+
+### 回答画面の見方
+
+最初に検索結果テーブルが表示され、その下にAIの回答が表示されます。AIに実際にどの情報が渡されたかを確認するため、必ずテーブルにも目を通してください。
+
+| 列名 | 意味 |
+| --- | --- |
+| **CONTENT** | 検索で見つかったテキスト本文 |
+| **SOURCE** | 元のファイル名 |
+| **DISTANCE** | 意味の近さ。**小さいほど**意味が近いことを示します。 |
+| **SCORE** | 再ランキング後の関連度。**大きいほど**関連性が高いことを示します。 |
+| **KEY_WORDS** | キーワード検索に使用された単語 |
+
+### 主な設定項目
+
+質問欄の上にあるスライダーです。デフォルト設定で十分な精度が出るよう調整されているため、回答が不十分な場合のみ変更してください。
+
+| 設定項目 | デフォルト値 | 説明 |
+| --- | --- | --- |
+| **類似検索 Top-K*** | `20` | 抽出するチャンク数。正しいテキストがヒットしない場合は増やします。 |
+| **類似検索閾値*** | `0.70` | ヒットとみなす類似度距離の上限。より多く拾いたい場合は下げます。 |
+| **Rerank モデル*** | `オン` | 実際の関連度順に結果を並べ替えます。最も精度に効くためオンのままを推奨します。 |
+| **Rerank Top-K*** | `5` | 実際にAIへ渡して読ませるチャンク数。 |
+| **Rerank Score 閾値*** | `0.4` | 残す最低関連スコア。より多く拾いたい場合は下げます。 |
+
+### 詳細設定
+
+同じ画面の折りたたみパネル（`詳細設定`）にあります。必要なときだけ開いてください：
+
+- **`Extend-Around-K`**: 回答が文の途中で途切れる場合は `4` に設定してください。各チャンクの前後の文脈もあわせて取得します。
+- **`テキスト検索`**: 製品コード・型番・固有名詞などの完全一致検索をしたい場合にオンにします（意味検索が苦手な領域に有効です）。
+- **`回答に引用を含める`**: 回答の根拠箇所を表示します。オンのままにしておくのがおすすめです。
+- **`Highest-Ranked-One 文書による回答`**: 他の文書を無視し、最もスコアの高い1つの文書だけを使って回答します。
+- **`メタデータ`**: アップロード時に付けたタグで `key=value` 形式で絞り込みます。
+- **`RAG Prompt 設定`**: AIへの指示テンプレートです。ページを再読み込みすると初期値に戻るため、変更時はご注意ください。
+- **`Vision 回答`**: 画像やスキャン文書向けです。*注意: オンにすると Extend-Around-K、引用表示、その他いくつかの設定が無効になります。*
+
+### その他の画面
+- **`Step-0.前処理`**: Excel・Word・XML・JSON を行やまとまりが崩れないテキストへ変換します。表計算ファイルや手順書は Step 1 の前に使用してください。
+- **`Step-3.削除(オプション)`**: 登録済みのドキュメントと関連データをすべて削除します。
+- **`Step-5.評価レポートの取得`**: すべての質問・回答・人間による評価コメントなどを Excel ファイルでダウンロードできます。
+
+### うまくいかないときは
+
+| 起きている現象 | 対処法 |
+| --- | --- |
+| **「コンテキストに答えがない」と回答される** | ドキュメントに記載がないか、`類似検索 Top-K*` を `40` に上げて再質問してください。 |
+| **回答が文の途中で途切れる** | `詳細設定` → `Extend-Around-K` を `4` に設定してください。 |
+| **キーワード検索で何も見つからない** | 保存後1分ほど待ってから再試行してください（インデックスは60秒ごとに更新されます）。 |
+| **「分割」を押してもチャンクが表示されない** | ファイルの読み込みに失敗しています。Step 1 に戻ってテキストを確認してください。 |
+| **特定のモデルだけエラーになる** | そのモデルが選択リージョンで利用できない可能性があります。チェックを外して別モデルを使ってください。 |
+| **検索テーブルに正解があるのに回答が間違っている** | AIが読み違えています。上記の切り分け手順を試し、別のモデルを選択してください。 |
+| **検索テーブルに正解がまったく入っていない** | AIではなく検索の問題です。`類似検索 Top-K*` を上げるか、`類似検索閾値*` を下げてください。 |
+| **どの画面でもまったく動作しない** | 初期設定が未完了または破損しています。管理者に Step S1〜S3 の再設定を依頼してください。 |
+
+---
+
+## 覚えておきたい3つのルール
+
+1. **回答を信じる前に、まず検索結果テーブルを確認する。** AIがどのテキストを見て答えたかが分かります。
+2. **Step 1〜3 はドキュメントごとに1回だけ。** 登録が終われば、あとは質問するだけです。
+3. **回答がおかしいときは最初にテーブルを見る。** 正しい文章が入っているかどうかで、「検索を直す」か「モデルを変える」かが決まります。
+
+---
+*No.1-RAG — 社内ドキュメント質問応答ツール。アクセス権限や新しいドキュメント登録については管理者にお問い合わせください。*""",
     },
 }
 

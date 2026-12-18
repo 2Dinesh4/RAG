@@ -77,8 +77,9 @@ textarea {
 }
 
 /* Header Styles */
-.main_Header > span > h1 {
-  color: var(--text-light);
+.main_Header > span > h1,
+.main_Header h1 {
+  color: #0f172a !important;
   text-align: center;
   margin: 0 auto;
   display: block;
@@ -87,13 +88,30 @@ textarea {
 
 .sub_Header > span > h3,
 .sub_Header > span > h2,
-.sub_Header > span > h4 {
-  color: var(--text-light);
+.sub_Header > span > h4,
+.sub_Header h2,
+.sub_Header h3,
+.sub_Header h4 {
+  color: #334155 !important;
   font-size: 0.8rem;
   font-weight: 400;
   text-align: center;
   margin: 0 auto;
   padding: 5px;
+}
+
+.dark .main_Header > span > h1,
+.dark .main_Header h1 {
+  color: var(--text-light) !important;
+}
+
+.dark .sub_Header > span > h3,
+.dark .sub_Header > span > h2,
+.dark .sub_Header > span > h4,
+.dark .sub_Header h2,
+.dark .sub_Header h3,
+.dark .sub_Header h4 {
+  color: var(--text-light) !important;
 }
 
 /* Tab Styles */
@@ -330,6 +348,328 @@ button.help_circle_btn:focus-visible::after {
 .lang_help_box strong,
 .lang_help_box li {
     color: #f8fafc !important;
+}
+
+.gradio-container,
+.gradio-container .main,
+.gradio-container .wrap,
+.gradio-container .contain {
+    transform: none !important;
+    filter: none !important;
+}
+
+.user_guide_modal {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 10000 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    max-width: none !important;
+    overflow-y: auto !important;
+    background: rgba(226, 232, 240, 0.88) !important;
+    backdrop-filter: blur(8px) !important;
+    padding: 24px 16px 48px !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+}
+
+.user_guide_modal.hidden {
+    display: none !important;
+}
+
+.user_guide_card {
+    max-width: 960px !important;
+    width: 100% !important;
+    margin: 0 auto !important;
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 14px !important;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, 0.16) !important;
+    padding: 0 !important;
+    gap: 0 !important;
+}
+
+.user_guide_topbar {
+    position: sticky !important;
+    top: -24px !important;
+    z-index: 20 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    flex-wrap: wrap !important;
+    gap: 12px !important;
+    padding: 14px 24px !important;
+    background: rgba(255, 255, 255, 0.97) !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    border-radius: 14px 14px 0 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+}
+
+.user_guide_topbar > *,
+.user_guide_title_col,
+.user_guide_actions_col,
+.user_guide_title,
+.user_guide_title > *,
+.user_guide_actions,
+.user_guide_actions > * {
+    overflow: visible !important;
+    max-height: none !important;
+}
+
+.user_guide_title_col {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+}
+
+.user_guide_actions_col {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: max-content !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+}
+
+.user_guide_title h1 {
+    color: #0f172a !important;
+    font-size: 1.35rem !important;
+    font-weight: 700 !important;
+    margin: 0 !important;
+    line-height: 1.3 !important;
+}
+
+.user_guide_actions {
+    display: flex !important;
+    justify-content: flex-end !important;
+    align-items: center !important;
+    flex-wrap: nowrap !important;
+    gap: 8px !important;
+    margin: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.user_guide_actions > * {
+    flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: unset !important;
+}
+
+button.guide_close_btn {
+    height: 32px !important;
+    padding: 0 14px !important;
+    font-size: 0.85rem !important;
+    font-weight: 600 !important;
+    border-radius: 16px !important;
+    border: none !important;
+    background: linear-gradient(to right bottom, #2563eb, #196fb4) !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2) !important;
+}
+
+button.guide_close_btn:hover {
+    filter: brightness(1.08) !important;
+}
+
+.user_guide_body {
+    padding: 24px 32px 16px !important;
+    background: transparent !important;
+    border: none !important;
+    color: #1e293b !important;
+    line-height: 1.7 !important;
+}
+
+.user_guide_body h2 {
+    color: #196fb4 !important;
+    font-size: 1.35rem !important;
+    font-weight: 700 !important;
+    margin: 28px 0 12px !important;
+    padding-bottom: 6px !important;
+    border-bottom: 1px solid #cbd5e1 !important;
+}
+
+.user_guide_body h2:first-child {
+    margin-top: 4px !important;
+}
+
+.user_guide_body h3 {
+    color: #0f172a !important;
+    font-size: 1.1rem !important;
+    font-weight: 600 !important;
+    margin: 20px 0 8px !important;
+}
+
+.user_guide_body h4 {
+    color: #c2410c !important;
+    font-size: 1.0rem !important;
+    font-weight: 600 !important;
+    margin: 16px 0 6px !important;
+}
+
+.user_guide_body p,
+.user_guide_body li,
+.user_guide_body em {
+    color: #334155 !important;
+}
+
+.user_guide_body strong {
+    color: #0f172a !important;
+}
+
+.user_guide_body blockquote {
+    margin: 12px 0 !important;
+    padding: 10px 14px !important;
+    border-left: 4px solid #f38141 !important;
+    background: #fff7ed !important;
+    border-radius: 0 8px 8px 0 !important;
+}
+
+.user_guide_body code {
+    background: #f1f5f9 !important;
+    color: #196fb4 !important;
+    padding: 2px 6px !important;
+    border-radius: 4px !important;
+    border: 1px solid #cbd5e1 !important;
+    font-size: 0.88em !important;
+}
+
+.user_guide_body hr {
+    border: none !important;
+    border-top: 1px solid #e2e8f0 !important;
+    margin: 22px 0 !important;
+}
+
+.user_guide_body table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    margin: 12px 0 18px !important;
+    font-size: 0.92rem !important;
+    background: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 8px !important;
+    overflow: hidden !important;
+}
+
+.user_guide_body th {
+    background: #bfd1e0 !important;
+    color: #0f172a !important;
+    font-weight: 600 !important;
+    text-align: left !important;
+    padding: 10px 12px !important;
+    border-bottom: 1px solid #94a3b8 !important;
+}
+
+.user_guide_body td {
+    color: #1e293b !important;
+    padding: 9px 12px !important;
+    border-bottom: 1px solid #e2e8f0 !important;
+    vertical-align: top !important;
+}
+
+.user_guide_body tr:nth-child(even) td {
+    background: #f8fafc !important;
+}
+
+.user_guide_footer {
+    display: flex !important;
+    justify-content: flex-end !important;
+    padding: 14px 32px 24px !important;
+    border-top: 1px solid #e2e8f0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+}
+
+/* Dark theme overrides for User Guide modal */
+.dark .user_guide_modal {
+    background: rgba(10, 15, 28, 0.92) !important;
+}
+
+.dark .user_guide_card {
+    background: #0f172a !important;
+    border: 1px solid rgba(148, 163, 184, 0.28) !important;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6) !important;
+}
+
+.dark .user_guide_topbar {
+    background: rgba(15, 23, 42, 0.97) !important;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.25) !important;
+}
+
+.dark .user_guide_title h1 {
+    color: #f8fafc !important;
+}
+
+.dark .user_guide_body {
+    color: #e2e8f0 !important;
+}
+
+.dark .user_guide_body h2 {
+    color: #93c5fd !important;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.25) !important;
+}
+
+.dark .user_guide_body h3 {
+    color: #f8fafc !important;
+}
+
+.dark .user_guide_body h4 {
+    color: #fdba74 !important;
+}
+
+.dark .user_guide_body p,
+.dark .user_guide_body li,
+.dark .user_guide_body em {
+    color: #e2e8f0 !important;
+}
+
+.dark .user_guide_body strong {
+    color: #ffffff !important;
+}
+
+.dark .user_guide_body blockquote {
+    border-left: 4px solid #f38141 !important;
+    background: rgba(30, 41, 59, 0.85) !important;
+}
+
+.dark .user_guide_body code {
+    background: rgba(30, 41, 59, 0.95) !important;
+    color: #93c5fd !important;
+    border: 1px solid rgba(148, 163, 184, 0.22) !important;
+}
+
+.dark .user_guide_body hr {
+    border-top: 1px solid rgba(148, 163, 184, 0.22) !important;
+}
+
+.dark .user_guide_body table {
+    background: rgba(15, 23, 42, 0.7) !important;
+    border: 1px solid rgba(148, 163, 184, 0.25) !important;
+}
+
+.dark .user_guide_body th {
+    background: #1e293b !important;
+    color: #f8fafc !important;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.3) !important;
+}
+
+.dark .user_guide_body td {
+    color: #e2e8f0 !important;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.16) !important;
+}
+
+.dark .user_guide_body tr:nth-child(even) td {
+    background: rgba(30, 41, 59, 0.38) !important;
+}
+
+.dark .user_guide_footer {
+    border-top: 1px solid rgba(148, 163, 184, 0.2) !important;
 }
 
 gradio-app {
