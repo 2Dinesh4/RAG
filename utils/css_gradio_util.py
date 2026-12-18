@@ -284,9 +284,24 @@ button.lang_btn.secondary:not(.lang_btn_active) {
 }
 
 .header_top_row,
+.header_top_row > *,
+.header_spacer_col,
+.header_title_col,
+.header_title_col > *,
 .header_lang_col,
-.top_lang_bar {
+.header_lang_col > *,
+.top_lang_bar,
+.top_lang_bar > *,
+.main_Header,
+.main_Header > *,
+.sub_Header,
+.sub_Header > * {
     overflow: visible !important;
+    max-height: none !important;
+}
+
+.header_lang_col {
+    min-width: max-content !important;
 }
 
 .help_circle_btn {

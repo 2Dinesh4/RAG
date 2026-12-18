@@ -3420,21 +3420,25 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
         lambda q, m: _select_language("en", q, m),
         inputs=lang_inputs,
         outputs=lang_outputs,
+        show_progress="hidden",
     )
     lang_ja_btn.click(
         lambda q, m: _select_language("ja", q, m),
         inputs=lang_inputs,
         outputs=lang_outputs,
+        show_progress="hidden",
     )
     guide_en_btn.click(
         lambda q, m: _select_language("en", q, m),
         inputs=lang_inputs,
         outputs=lang_outputs,
+        show_progress="hidden",
     )
     guide_ja_btn.click(
         lambda q, m: _select_language("ja", q, m),
         inputs=lang_inputs,
         outputs=lang_outputs,
+        show_progress="hidden",
     )
     lang_help_btn.click(
         _open_user_guide,
@@ -3449,16 +3453,19 @@ with gr.Blocks(css=custom_css, theme=theme) as app:
             guide_body_md,
             guide_bottom_close_btn,
         ],
+        show_progress="hidden",
     )
     guide_close_btn.click(
         _close_user_guide,
         inputs=None,
         outputs=[guide_open_state, user_guide_modal],
+        show_progress="hidden",
     )
     guide_bottom_close_btn.click(
         _close_user_guide,
         inputs=None,
         outputs=[guide_open_state, user_guide_modal],
+        show_progress="hidden",
     )
 
 app.queue()
